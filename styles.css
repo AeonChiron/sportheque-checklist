@@ -4116,8 +4116,10 @@ html[data-text="xl"] #auth:not(.inside) .pool-cheer span { display: none; }
   .hub-body > .hb-tiles.hb-tiles:has(> :nth-child(5):last-child) > .hb-tile:nth-child(-n+3) { grid-column: span 2; }
   .hub-body > .hb-tiles.hb-tiles > .hb-tile.hb-tile:only-child { grid-column: 1 / -1; }
 }
-/* Texte agrandi (zoom sur la page) : la page bleue garde exactement la taille de l'écran, sinon le bas est coupé. */
-#auth.pool-screen { right: auto; bottom: auto; width: calc(100vw / var(--zoom, 1)); height: calc(100dvh / var(--zoom, 1)); min-height: 0; }
+/* Texte agrandi (zoom sur la page) : la page bleue garde exactement la taille de l'écran.
+   inset: 0 (pas 100vw / zoom) : Safari n'agrandit pas les vw avec le zoom, la page bleue rapetissait
+   et laissait du blanc à droite et en bas sur iPad. */
+#auth.pool-screen { inset: 0; width: auto; height: auto; min-height: 0; }
 /* Texte agrandi : le lapin et l'eau restent à l'échelle de l'écran (pool.js mesure en pixels d'écran),
    et le grand titre ne déborde plus à droite. */
 .pool { zoom: calc(1 / var(--zoom, 1)); }
