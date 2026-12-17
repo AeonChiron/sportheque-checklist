@@ -250,3 +250,5 @@ Plain static site + one serverless function. No build step.
 - English tabs: Problems (signalements) and Reports (rapports). Never use "Reports" for problems in English.
 - Blind comparison kit (scratchpad, not in the repo): `final/sweep.mjs <port> <phone|dark|en|laptop|ipad> <out|employee|boss> <outdir>` shoots every screen and writes report.json (page errors, overflow, leftover French); judge brief in `crew/judge-brief.md`.
 
+- Back (owner, 17 déc.: "easy to go back at all times, all devices"): `.screen > .quick-bar` is sticky (top = safe area, or `--fict-pad` in training), glass band only when `.stuck` (scrollY > 4); Retour ≥ 44 px with focus ring. The checklist keeps its own sticky header.
+- Supervisor home: `briefCard()` « {Hier} en bref » replaces the exercises (owner: "managers don't want to be given work"), in training AND real use: last workday's shifts + gym %, what nobody did (with reason), first handoff note, custom activities waiting for approval, and the next 7 days with nobody scheduled (all day / morning / evening). Nothing to check off; each row opens the day, Reports or the team week. Employees keep their exercises.

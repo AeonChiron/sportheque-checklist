@@ -1128,7 +1128,7 @@ function startTour() {
     tip.className = 'tour-tip done';
     tip.style.cssText = '';
     const need = !hasSched() && !bossWatching();
-    const train = training() && !need;
+    const train = training() && !need && !bossWatching(); // le superviseur n'a pas d'exercices (17 déc.)
     tip.innerHTML = `<img class="tour-cheer" src="icons/rabbit-cheer.svg" alt="" draggable="false"><h2 id="tourH">${esc(t(skipped ? 'tourSkipTitle' : 'tourDoneTitle'))}</h2><p>${esc(t(need ? 'tourDoneSched' : train ? 'tourDoneTrain' : 'tourDoneText'))}</p>
       <div class="tour-btns"><button type="button" class="btn primary" data-tour="${need ? 'sched' : train ? 'train' : 'end'}">${esc(t(need ? 'tourDoneSchedGo' : train ? 'tourDoneTrainGo' : 'tourDoneGo'))}</button></div>`;
     if (!skipped) { celebrate(); sfx('full'); buzz('plate'); }
@@ -4309,8 +4309,16 @@ $('#poolLogin').addEventListener('click', () => authSheet(true, 'login'));
 // Barre rapide : Accueil, Mes tâches, Recommencer, Superviseur, visiteur,
 // thème et langue. Un seul élément, déplacé en haut de l'écran affiché
 // (dans l'en-tête collant de la checklist, pour qu'il reste visible).
+// 17 déc. : la barre colle en haut quand on défile; la bande de verre derrière ne paraît qu'à ce moment-là.
+{
+  let raf = 0;
+  const mark = () => { raf = 0; $('#quickBar').classList.toggle('stuck', window.scrollY > 4); };
+  addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(mark); }, { passive: true });
+  addEventListener('pageshow', mark);
+}
 function placeQuickBar(id) {
   const bar = $('#quickBar');
+  requestAnimationFrame(() => bar.classList.toggle('stuck', window.scrollY > 4));
   const on = id !== 'auth' && id !== 'hub' && Boolean(session.user || !accounts()); // le tableau de bord a sa propre barre
   bar.hidden = !on;
   if (!on) return;
@@ -6062,12 +6070,79 @@ function hubBoss() {
     ${!boss.teamLoaded ? '<div class="hi-skel" aria-hidden="true"><i></i></div>'
       : `<div class="hb-grps">${groupTile('lead', on.lead)}${groupTile('emp', on.emp)}</div>`}
   </section>`;
-  return `${holidayNotice()}${main}${trainingCard()}${todayCard}${weekCard()}
+  return `${holidayNotice()}${main}${briefCard()}${todayCard}${weekCard()}
     <nav class="hb-tiles">
       ${tile('myhours', 'plan', t('tMyHours'), t('tMyHoursSub'))}
       ${tile('access', 'access', t('tAccess'), t('tAccessSub'))}
     </nav>
     ${smallLinks()}`;
+}
+// ---------- « Le point » (propriétaire, 17 déc.) ----------
+// Pour le superviseur, à la place des exercices : un résumé qu'il lit en 10 secondes, pas du travail.
+// La dernière journée de travail (ce qui n'a pas été fait et pourquoi, les mots laissés, les activités
+// à approuver), puis les trous dans l'horaire des 7 prochains jours. Rien à cocher, chaque ligne ouvre le détail.
+function briefDay() {
+  const today = todayISO();
+  for (let k = 1; k <= 7; k++) {
+    const d = addDays(today, -k);
+    ensureWeek(mondayOf(d));
+    if (!wk.days[mondayOf(d)]) return { d, loading: true };
+    if (shiftsOn(d).length) return { d };
+  }
+  return { d: null };
+}
+function briefGaps() {
+  if (!boss.teamLoaded) return [];
+  const out = [];
+  for (let k = 1; k <= 7 && out.length < 2; k++) {
+    const d = addDays(todayISO(), k);
+    const emp = peopleOn(d).emp;
+    const am = emp.filter(isAM).length, pm = emp.length - am;
+    if (!emp.length) out.push({ d, what: 'all' });
+    else if (!am) out.push({ d, what: 'am' });
+    else if (!pm) out.push({ d, what: 'pm' });
+  }
+  return out;
+}
+function briefCard() {
+  if (!bossWatching() || adminHome()) return '';
+  const { d, loading } = briefDay();
+  const row = (ico, tone, label, text, attr) => `<li><button type="button" class="bf-row${tone ? ` ${tone}` : ''}" ${attr}>
+    <span class="bf-ico" aria-hidden="true">${HUB_ICO[ico]}</span><span class="bf-txt"><small>${esc(label)}</small><b>${text}</b></span>${CHEV_R}</button></li>`;
+  const rows = [];
+  let head = '';
+  if (loading) head = `<p class="bf-sum">${esc(t('bhLoading'))}</p>`;
+  else if (!d) head = `<p class="bf-sum">${esc(t('bfNoShift'))}</p>`;
+  else {
+    const dg = dayDigest(d);
+    head = `<p class="bf-sum num">${esc(t('bfSum', dg.shifts.length, dg.pct))}</p>`;
+    // Pas fait : la tâche et la raison donnée (la première trouvée), les deux plus importantes.
+    const why = new Map();
+    for (const sh of dg.shifts) {
+      const st = new Map((sh.items || []).filter((i) => i.status === 'notdone' && i.reason).map((i) => [i.id, i.reason]));
+      if (!st.size) continue;
+      let p = null;
+      try { p = planOf({ shift: sh.shift, date: sh.date, start: sh.start || SHIFTS[sh.shift].start, end: sh.end || SHIFTS[sh.shift].end, special: sh.special, custom: sh.custom, lang: lang() }); } catch { p = null; }
+      for (const it of p?.items || []) if (st.has(it.id) && !why.has(it.title)) why.set(it.title, SKIP_REASONS[st.get(it.id)]?.[lang()] || '');
+    }
+    if (dg.left.length) {
+      const named = dg.left.slice(0, 2).map((title) => `${esc(title)}${why.get(title) ? ` <em>· ${esc(why.get(title))}</em>` : ''}`);
+      rows.push(row('flag', 'warn', t('bfLeft', dg.left.length), named.join('<br>') + (dg.left.length > 2 ? `<br><em>${esc(t('bfMore', dg.left.length - 2))}</em>` : ''), `data-wk-day="${d}"`));
+    }
+    if (dg.notes.length) rows.push(row('send', '', t('bfNote', dg.notes[0].name), `« ${esc(dg.notes[0].text.length > 90 ? `${dg.notes[0].text.slice(0, 88)}…` : dg.notes[0].text)} »${dg.notes.length > 1 ? `<br><em>${esc(t('bfMoreNotes', dg.notes.length - 1))}</em>` : ''}`, `data-wk-day="${d}"`));
+    if (!dg.left.length && !dg.notes.length && dg.tot) rows.push(row('check', 'good', t('bfAllTitle'), esc(t('bfAll')), `data-wk-day="${d}"`));
+  }
+  // Activités personnalisées qui attendent une réponse (les 7 derniers jours).
+  const pending = [];
+  for (let k = 0; k <= 7; k++) for (const s of shiftsOn(addDays(todayISO(), -k))) if (s.custom?.length && (s.customStatus || 'pending') === 'pending') pending.push(s);
+  if (pending.length) rows.push(row('misc', 'ask', t('bfAskTitle'), esc(t('bfAsk', pending.length, pending[0].name.split(' ')[0])), 'data-hub="reports"'));
+  for (const g of briefGaps()) rows.push(row('plan', 'warn', t('bfGapTitle'), esc(t(`bfGap_${g.what}`, dayWord(g.d))), 'data-hub="teamweek"'));
+  const title = d && !loading ? t('bfTitle', d === addDays(todayISO(), -1) ? t('yesterday') : dayWord(d)) : t('bfTitle0');
+  return `<section class="hb-brief" aria-labelledby="bfH">
+    <div class="bf-head"><h2 id="bfH">${hubIco('reports')}<span>${esc(title)}</span></h2></div>
+    ${head}
+    ${rows.length ? `<ul class="bf-list">${rows.join('')}</ul>` : ''}
+  </section>`;
 }
 // ---------- Superviseurs et employés, AM et PM (propriétaire, 22 oct.) ----------
 // AM : on commence avant midi. PM : tout le reste.
