@@ -827,3 +827,12 @@ test('Équipe ronde 6 : le % du résumé = celui de l’app, anglais, désactiva
   assert.equal(fr.title, 'Le résumé de novembre est prêt'); assert.match(fr.body, /100 %/);
   assert.equal(en.title, 'Your November summary is ready'); assert.match(en.body, /100%/);
 });
+
+test('Codes publics (pour l’instant) : employé et superviseur seulement, jamais le code admin', async () => {
+  const a = createApi({ getStore: memoryStores(), env: () => ({ TEAM_CODE: 'Equipe', BOSS_CODE: 'Patron', ADMIN_CODE: 'Secret-admin' }) });
+  const r = await a(new Request('http://x/api/auth?codes=1'));
+  const d = await r.json();
+  assert.equal(r.status, 200);
+  assert.deepEqual(d, { codes: { team: 'Equipe', boss: 'Patron' } });
+  assert.ok(!JSON.stringify(d).includes('Secret-admin'));
+});

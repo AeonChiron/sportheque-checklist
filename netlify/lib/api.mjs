@@ -129,6 +129,12 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
   // ---------- Comptes ----------
   async function auth(req) {
     if (req.method === 'GET') {
+      // Propriétaire (17 déc.) : pour l'instant, les codes employé et superviseur sont publics
+      // (affichés sur le formulaire d'inscription). Jamais le code admin.
+      if (new URL(req.url).searchParams.get('codes')) {
+        const c = await codes();
+        return json({ codes: { team: c.TEAM_CODE || '', boss: c.BOSS_CODE || '' } });
+      }
       const u = await currentUser(req);
       return u ? json({ user: publicUser(u) }) : json({ error: 'auth' }, 401);
     }

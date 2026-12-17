@@ -13,7 +13,7 @@ import { CATEGORIES, ALL_CATEGORIES as FLAG_CATEGORIES, MAX_PROBLEM_PHOTOS } fro
 import { mountGlass, playFinish, fxSound, clickTap, setVolume } from './fx.js';
 import { hapticTrigger } from '../vendor/ios-haptics/index.js';
 import autoAnimate from '../vendor/auto-animate/index.js';
-import { session, accounts, isBoss, isAdmin, isVisitor, ns, startVisitor, initAuth, signIn, signOut, listTeam, listRoster, teamAction, alertRecipients, setAlerts, request, authEvents, updateMe, isRealAdmin, viewAs, setViewAs, FICTIVE } from './auth.js';
+import { session, accounts, isBoss, isAdmin, isVisitor, ns, startVisitor, initAuth, publicCodes, signIn, signOut, listTeam, listRoster, teamAction, alertRecipients, setAlerts, request, authEvents, updateMe, isRealAdmin, viewAs, setViewAs, FICTIVE } from './auth.js';
 import { FICTIVE_PEOPLE, enterFictive, exitFictive, fictiveProgress } from './fictive.js';
 import { createProblem, listProblems, getProblem, setProblemStatus, photoSrc, undoProblem, listMyProblems } from './problems.js';
 import { illustration, zoneMap, tvDiagram } from './illustrations.js';
@@ -1112,6 +1112,7 @@ function startTour() {
     box.classList.remove('on');
     setTimeout(() => box.remove(), 300);
     removeEventListener('resize', place);
+    removeEventListener('scroll', onScroll, true);
     removeEventListener('popstate', leave);
     if (sheetOpen()) closeSheet();
     if (then) setTimeout(then, 380);
@@ -1123,7 +1124,7 @@ function startTour() {
   const hasSched = () => Boolean(mySchedule() && Object.keys(mySchedule()).length);
   const finish = (skipped = false) => {
     if (sheetOpen()) closeSheet();
-    { const z = Number(document.documentElement.style.zoom) || 1; hole.style.cssText = `left:${innerWidth / 2 / z}px;top:${innerHeight / 2 / z}px;width:0;height:0`; } // tout reste sombre derrière le bravo
+    { const k = scale(); hole.style.cssText = `left:${k.vw / 2 / k.x}px;top:${k.vh / 2 / k.y}px;width:0;height:0`; } // tout reste sombre derrière le bravo
     tip.className = 'tour-tip done';
     tip.style.cssText = '';
     const need = !hasSched() && !bossWatching();
@@ -1133,15 +1134,26 @@ function startTour() {
     if (!skipped) { celebrate(); sfx('full'); buzz('plate'); }
     tip.querySelector('[data-tour]').focus({ preventScroll: true });
   };
+  // Le texte agrandi zoome toute la page, et Safari et Chrome ne comptent pas ce zoom de la même façon.
+  // Au lieu de deviner, on mesure : une boîte cachée de 1000 px dit combien vaut 1 px de « left/top »
+  // dans les mesures de l'écran, et une boîte plein écran donne la taille de l'écran dans ces mêmes mesures.
+  const probe = document.createElement('div'), full = document.createElement('div');
+  probe.style.cssText = 'position:fixed;left:1000px;top:1000px;width:1000px;height:1000px;visibility:hidden;pointer-events:none';
+  full.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none';
+  box.append(probe, full);
+  function scale() {
+    const p = probe.getBoundingClientRect(), f = full.getBoundingClientRect();
+    return { x: p.left / 1000 || 1, y: p.top / 1000 || 1, w: p.width / 1000 || 1, h: p.height / 1000 || 1, vw: f.width || innerWidth, vh: f.height || innerHeight };
+  }
   function place() {
     if (i >= steps.length) return;
     const el = $(steps[i][0]);
     if (!el) return;
-    // Le texte « grande / très grande » zoome toute la page : on place la lumière et la bulle dans ces unités.
-    const z = Number(document.documentElement.style.zoom) || 1;
+    const k = scale();
     const r0 = el.getBoundingClientRect(), pad = 8;
-    const r = { left: r0.left / z, top: r0.top / z, width: r0.width / z, height: r0.height / z, bottom: r0.bottom / z };
-    const innerHeight = window.innerHeight / z;
+    const r = { left: r0.left / k.x, top: r0.top / k.y, width: r0.width / k.w, height: r0.height / k.h };
+    r.bottom = r.top + r.height;
+    const innerHeight = k.vh / k.y;
     hole.style.cssText = `left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px;border-radius:${Math.min(28, r.height / 2 + pad)}px`;
     // La bulle va où il y a de la place (sous la carte, au-dessus, sinon collée en bas de l'écran).
     const th = tip.offsetHeight || 220;
@@ -1152,7 +1164,7 @@ function startTour() {
     if (!fits && !place.lifted) { place.lifted = true; el.scrollIntoView({ block: 'start' }); requestAnimationFrame(place); return; }
     tip.style.cssText = !fits ? (roomAbove > roomBelow && r.top > innerHeight / 2 ? `top:${FICTIVE ? 64 : 12}px` : 'bottom:12px') : below ? `top:${r.bottom + pad + 14}px` : `bottom:${innerHeight - r.top + pad + 14}px`;
     tip.dataset.side = !fits ? 'over' : below ? 'below' : 'above';
-    const tr0 = tip.getBoundingClientRect(), tr = { left: tr0.left / z, width: tr0.width / z };
+    const tr0 = tip.getBoundingClientRect(), tr = { left: tr0.left / k.x, width: tr0.width / k.w };
     tip.style.setProperty('--ax', `${Math.min(Math.max(r.left + r.width / 2 - tr.left - 8, 18), tr.width - 34)}px`); // la pointe de la bulle vise le bouton
   }
   const show = () => {
@@ -1173,6 +1185,8 @@ function startTour() {
         : `<button type="button" class="link" data-tour="skip">${esc(t('tourSkip'))}</button><button type="button" class="btn primary" data-tour="next">${esc(t(i === steps.length - 1 ? 'tourLast' : 'tourNext'))}</button>`}</div>
       <div class="tour-dots">${steps.map((st, j) => `<button type="button" data-tour-go="${j}" class="${j <= i ? 'on' : ''}" aria-label="${esc(t(`${st[1]}T`))}"${j === i ? ' aria-current="step"' : ''}></button>`).join('')}</div>`;
     place();
+    // La page peut encore bouger (défilement, barre du bas qui arrive) : on replace la lumière quand ça se calme.
+    for (const ms of [120, 350, 700]) setTimeout(() => { if (box.isConnected && !box.classList.contains('wait')) place(); }, ms);
     sfx('step');
     tip.querySelector('.btn[data-tour]').focus({ preventScroll: true });
   };
@@ -1207,6 +1221,9 @@ function startTour() {
   });
   box.addEventListener('keydown', (e) => { if (e.key === 'Escape') end(); });
   addEventListener('resize', place);
+  let scrollRaf = 0;
+  const onScroll = () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; if (box.isConnected) place(); else removeEventListener('scroll', onScroll, true); }); };
+  addEventListener('scroll', onScroll, { capture: true, passive: true });
   requestAnimationFrame(() => { box.classList.add('on'); show(); });
 }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-tour-open]')) { closeSheet(); setTimeout(startTour, 360); } });
@@ -4648,6 +4665,8 @@ $('#restartBtn').addEventListener('click', () => {
 });
 $('#authClose').addEventListener('click', () => authSheet(false));
 $('#authBackdrop').addEventListener('click', () => authSheet(false));
+let publicCodesNow = null;
+$('#aCode').addEventListener('input', (e) => { e.target.dataset.auto = ''; });
 function paintAuth() {
   paintStatic();
   const up = authUI.tab === 'signup';
@@ -4655,7 +4674,15 @@ function paintAuth() {
   for (const el of document.querySelectorAll('#authForm [data-only="signup"]')) el.hidden = !up;
   for (const b of document.querySelectorAll('[data-role]')) b.setAttribute('aria-checked', String(b.dataset.role === authUI.role));
   $('#aCodeLabel').textContent = t({ boss: 'bossCode', admin: 'adminCode' }[authUI.role] || 'teamCode');
-  $('#aCodeHint').textContent = t({ boss: 'bossCodeHint', admin: 'adminCodeHint' }[authUI.role] || 'teamCodeHint');
+  {
+    // Propriétaire (17 déc.) : les codes employé et superviseur sont affichés et déjà remplis, pour l'instant.
+    const k = { boss: 'boss', employee: 'team' }[authUI.role], known = k && publicCodesNow?.[k];
+    $('#aCodeHint').textContent = known ? t('codePublic', known) : t({ boss: 'bossCodeHint', admin: 'adminCodeHint' }[authUI.role] || 'teamCodeHint');
+    const inp = $('#aCode');
+    if (known && (!inp.value || inp.dataset.auto === '1')) { inp.value = known; inp.dataset.auto = '1'; }
+    else if (!known && inp.dataset.auto === '1') { inp.value = ''; inp.dataset.auto = ''; }
+    if (up && !publicCodesNow && !paintAuth.asked) { paintAuth.asked = true; publicCodes().then((c) => { if (c) { publicCodesNow = c; paintAuth(); } }); }
+  }
   $('#aPass').autocomplete = up ? 'new-password' : 'current-password';
   $('#aShow').textContent = t($('#aPass').type === 'password' ? 'show' : 'hide');
   $('#authSubmit').textContent = t(up ? 'signupBtn' : 'loginBtn');

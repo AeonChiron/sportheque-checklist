@@ -78,6 +78,15 @@ export async function request(path, { method = 'GET', body, timeout = 8000, raw 
   }
 }
 
+// Les codes d'inscription employé / superviseur, publics pour l'instant (jamais le code admin).
+let codesCache = null;
+export async function publicCodes() {
+  if (codesCache) return codesCache;
+  if (session.mode !== 'accounts') return null;
+  try { const r = await request('auth?codes=1', { timeout: 6000 }); if (r?.codes?.team || r?.codes?.boss) codesCache = r.codes; } catch { /* pas grave : on demande au superviseur */ }
+  return codesCache;
+}
+
 // Démarrage : on part tout de suite avec ce que le téléphone sait, puis on
 // vérifie auprès du serveur; onChange() si la réponse change quelque chose.
 export function initAuth(onChange) {
