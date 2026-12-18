@@ -6354,40 +6354,97 @@ function openMethod({ keep = false } = {}) {
   renderMethod({ animate: !keep });
   show('method');
 }
+// La méthode (propriétaire, 18 déc., option B « La journée ») : en haut, tout le quart en une barre
+// de couleurs (chaque bloc = une tâche, sa largeur = sa durée, couleurs des disques olympiques);
+// on touche un bloc pour aller à son étape. Les heures et les durées viennent du vrai planificateur :
+// si l'horaire change, la page suit. Le texte (quoi, pourquoi) vient de js/method.js.
+const MT_ICO = {
+  order: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h11M4 17h7"/></svg>',
+  clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  say: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M12 8.5v3M12 13.8v.2"/></svg>',
+  tiles: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg>',
+  wall: '<svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 9.7h18M3 14.3h18M9 5v4.7M15 5v4.7M6 9.7v4.6M12 9.7v4.6M18 9.7v4.6M9 14.3V19M15 14.3V19"/></svg>',
+  office: '<svg viewBox="0 0 24 24"><path d="M3 11h18M5 11v8M19 11v8M8 11V7h8v4"/></svg>',
+};
+function methodSteps(k) {
+  const M = METHOD[lang()];
+  const flows = M.flows[k];
+  let items = [];
+  try { items = planOf({ shift: k, date: todayISO(), start: SHIFTS[k].start, end: SHIFTS[k].end, lang: lang() }).items.filter((it) => ['task', 'pause', 'meal'].includes(it.kind) && !it.auto && it.id !== 'pointage'); } catch { items = []; }
+  const match = items.length === flows.length;
+  return flows.map((fl, i) => {
+    const it = match ? items[i] : null;
+    const rest = Boolean(fl.kind) || (it && it.kind !== 'task');
+    return { ...fl, rest, plate: rest ? 'rest' : it ? plateOf(it) : 'g', start: it?.start ?? null, minutes: it?.minutes ?? null };
+  });
+}
 function renderMethod({ animate = true } = {}) {
   const M = METHOD[lang()];
+  const k = method.shift;
   $('#methodEyebrow').textContent = CONFIG.gymName || '';
   $('#methodTitle').textContent = M.title;
-  const flow = M.flows[method.shift].map((s, i) => `<li class="mt-step${s.kind ? ` rest ${s.kind}` : ''}" style="--k:${Math.min(i, 16)}">
-      <span class="mt-n num" aria-hidden="true">${s.kind ? (s.kind === 'meal' ? HUB_ICO.meal : HUB_ICO.pause) : i + 1 - M.flows[method.shift].slice(0, i).filter((x) => x.kind).length}</span>
-      <span class="mt-body"><b>${esc(s.t)}</b><span>${md(s.what)}</span>${s.why ? `<span class="mt-why"><em>${esc(M.why)}</em> ${md(s.why)}</span>` : ''}</span></li>`).join('');
-  // Propriétaire : facile à lire. Chaque partie se replie; les deux premières sont ouvertes.
-  const sec = (k, title, sub, inner, open = false) => `<details class="mt-card mt-${k}" data-msec="${k}"${open || method.open.has(k) ? ' open' : ''}>
-      <summary><span class="mt-sum"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="mt-chev" aria-hidden="true">${CHEV_R}</span></summary>
-      <div class="mt-in">${inner}</div></details>`;
-  $('#methodBody').innerHTML = `<div class="mt-wrap${animate && !reducedMotion() ? ' cascade' : ''}">
-    <p class="page-lede">${esc(M.lede)}</p>
-    ${sec('idea', M.bigIdea.title, '', `<ul>${M.bigIdea.lines.map((l) => `<li>${md(l)}</li>`).join('')}</ul>`, true)}
-    ${sec('pri', M.priTitle, '', `<ol>${PRIORITY_ORDER[lang()].map((l, i) => `<li><span class="num">${i + 1}</span><span>${md(l)}</span></li>`).join('')}</ol>`, true)}
-    ${sec('flow', M.flowTitle, M.flowNote, `<div class="segmented mt-tabs" role="tablist">${[1, 2].map((k) => `<button type="button" role="tab" data-mshift="${k}" aria-selected="${method.shift === k}">${esc(M.shiftTab[k])} · ${nb(f(toMin(SHIFTS[k].start)))}</button>`).join('')}</div><ol class="mt-steps">${flow}</ol>`)}
-    ${sec('rot', M.rotTitle, M.rotNote, `<div class="mt-zones">${M.zones.map((z) => `<span class="mt-zone z${z.z}"><b>${z.z}</b><small>${esc(z.t)}</small></span>`).join('')}</div><ul class="mt-rots">${M.rotations.map((r) => `<li><b>${esc(r.t)}</b><span>${md(r.text)}</span></li>`).join('')}</ul>`)}
-    ${sec('done', M.doneTitle, '', `<ul>${M.done.map((d) => `<li>${HUB_ICO.check}<span><b>${esc(d.t)}</b> ${esc(d.text)}</span></li>`).join('')}</ul>`)}
-    ${sec('gold', M.goldTitle, '', `<ul>${M.gold.map((g) => `<li>${md(g)}</li>`).join('')}</ul>`, true)}
-    ${sec('moves', M.movesTitle, '', `<ul>${TECHNIQUES[lang()].map((x) => `<li>${md(x.text)}</li>`).join('')}</ul>`)}
+  const steps = methodSteps(k);
+  const timed = steps.every((x) => x.minutes);
+  const tStart = toMin(SHIFTS[k].start), tEnd = toMin(SHIFTS[k].end);
+  // La barre de la journée : un bloc par étape, large selon sa durée.
+  const bar = timed ? `<div class="md-day" role="list">${steps.map((x, i) => `<button type="button" role="listitem" class="md-blk p-${x.plate}" style="flex:${x.minutes}" data-mstep="${i}" aria-label="${esc(M.blockA11y(x.t, f(x.start), x.minutes))}"></button>`).join('')}</div>
+    <div class="md-ticks num" aria-hidden="true">${[tStart, ...steps.filter((x) => x.rest).map((x) => x.start), tEnd].map((m) => `<span style="left:${((m - tStart) / (tEnd - tStart)) * 100}%">${nb(f(m))}</span>`).join('')}</div>` : '';
+  const used = [...new Set(steps.map((x) => x.plate))];
+  const legend = timed ? `<p class="md-legend">${['r', 'b', 'y', 'g', 'w', 'k', 'rest'].filter((p) => used.includes(p)).map((p) => `<span class="lg p-${p}">${esc(M.legend[p])}</span>`).join('')}</p>` : '';
+  let n = 0;
+  const cards = steps.map((x, i) => {
+    if (!x.rest) n++;
+    const when = x.start != null ? `<span class="md-when num">${nb(f(x.start))} · ${x.minutes} min</span>` : '';
+    return x.rest
+      ? `<li class="md-step rest" id="mstep${i}" style="--k:${Math.min(i, 16)}"><span class="md-rest-ico" aria-hidden="true">${x.kind === 'meal' ? HUB_ICO.meal : HUB_ICO.pause}</span><b>${esc(x.t)}</b><span class="md-rest-txt">${md(x.what)}</span>${when}</li>`
+      : `<li class="md-step p-${x.plate}" id="mstep${i}" style="--k:${Math.min(i, 16)}">
+        <div class="md-top"><span class="md-n num" aria-hidden="true">${n}</span><b>${esc(x.t)}</b>${when}</div>
+        <p>${md(x.what)}</p>${x.why ? `<p class="md-why"><em>${esc(M.why)}${lang() === 'en' ? '' : '\u00a0'}:</em> ${md(x.why)}</p>` : ''}</li>`;
+  }).join('');
+  const ideaIco = [MT_ICO.order, MT_ICO.clock, MT_ICO.say];
+  const rotIco = { zone: HUB_ICO.zone, mirror: HUB_ICO.mirror, tiles: MT_ICO.tiles, wall: MT_ICO.wall, office: MT_ICO.office };
+  $('#methodBody').innerHTML = `<div class="md-wrap${animate && !reducedMotion() ? ' cascade' : ''}">
+    <section class="md-hero">
+      <p class="md-lede">${esc(timed ? M.dayLede : M.lede)}</p>
+      <div class="segmented md-tabs" role="tablist">${[1, 2].map((s) => `<button type="button" role="tab" data-mshift="${s}" aria-selected="${k === s}">${esc(M.shiftTab[s])} · ${nb(f(toMin(SHIFTS[s].start)))}</button>`).join('')}</div>
+      ${bar}${legend}
+    </section>
+    <section class="md-ideas" aria-label="${esc(M.bigIdea.title)}">${M.bigIdea.lines.map((l, i) => `<p class="md-idea"><span class="md-ico" aria-hidden="true">${ideaIco[i] || MT_ICO.order}</span><span>${md(l)}</span></p>`).join('')}</section>
+    <section class="md-sec"><h2>${esc(M.priTitle)}</h2>
+      <ol class="md-ladder">${PRIORITY_ORDER[lang()].map((l, i) => `<li style="--i:${i}"><b class="num" aria-hidden="true">${i + 1}</b><span>${md(l)}</span></li>`).join('')}</ol></section>
+    <section class="md-sec"><h2>${esc(M.stepsTitle)}</h2><p class="md-sub">${esc(M.flowTitle)} · ${esc(M.shiftTab[k])}</p>
+      <ol class="md-steps">${cards}</ol></section>
+    <section class="md-sec"><h2>${esc(M.rotTitle)}</h2><p class="md-sub">${esc(M.rotNote)}</p>
+      <div class="md-zones">${M.zones.map((z) => `<span class="md-zone z${z.z}"><b>${z.z}</b><small>${esc(z.t)}</small></span>`).join('')}</div>
+      <ul class="md-rots">${M.rotations.map((r) => `<li><span class="md-ico" aria-hidden="true">${rotIco[r.k] || HUB_ICO.week}</span><span><b>${esc(r.t)}</b><span>${md(r.text)}</span></span></li>`).join('')}</ul></section>
+    <section class="md-sec"><h2>${esc(M.goldTitle)}</h2>
+      <ol class="md-gold">${M.gold.map((g, i) => `<li><span class="md-gk num">${i + 1}</span><span>${md(g)}</span></li>`).join('')}</ol></section>
+    <section class="md-sec"><h2>${esc(M.doneTitle)}</h2>
+      <ul class="md-done">${M.done.map((d) => `<li>${HUB_ICO.check}<span><b>${esc(d.t)}</b><span>${esc(d.text)}</span></span></li>`).join('')}</ul></section>
+    <details class="md-moves" data-msec="moves"${method.open.has('moves') ? ' open' : ''}><summary><span><b>${esc(M.movesTitle)}</b><small>${esc(M.moreGestures(TECHNIQUES[lang()].length))}</small></span><span class="mt-chev" aria-hidden="true">${CHEV_R}</span></summary>
+      <ul>${TECHNIQUES[lang()].map((x) => `<li>${md(x.text)}</li>`).join('')}</ul></details>
     <section class="mt-more"><h2>${esc(M.moreTitle)}</h2>
       <button type="button" class="hb-tile t-map" data-hub="map">${hubIco('zone')}<span class="hb-tt"><b>${esc(M.mapLink)}</b><small>${esc(M.mapSub)}</small></span></button>
       <button type="button" class="hb-tile t-tips" data-hub="tips">${hubIco('method')}<span class="hb-tt"><b>${esc(M.tipsLink)}</b><small>${esc(M.tipsSub)}</small></span></button></section>
+    <p class="mt-source">${esc(M.source)}</p>
     </div>`;
   for (const d of $('#methodBody').querySelectorAll('details')) d.addEventListener('toggle', () => { if (d.open) { method.open.add(d.dataset.msec); sfx('open'); } else method.open.delete(d.dataset.msec); });
 }
 $('#methodBody').addEventListener('click', (ev) => {
+  const blk = ev.target.closest('[data-mstep]');
+  if (blk) {
+    const card = $(`#mstep${blk.dataset.mstep}`);
+    if (!card) return;
+    sfx('tick');
+    card.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+    return;
+  }
   const b = ev.target.closest('[data-mshift]');
   if (!b) return;
   method.shift = Number(b.dataset.mshift);
   sfx('tab');
   renderMethod({ animate: false });
-  const list = $('#methodBody .mt-steps');
-  if (list && !reducedMotion()) { list.classList.add('cascade'); }
 });
 
 // ---------- L'équipe cette semaine (superviseur) ----------

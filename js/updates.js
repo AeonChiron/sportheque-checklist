@@ -3,6 +3,28 @@
 // grosse mise à jour; les avis de l'admin (serveur + courriel) guident la suivante.
 export const UPDATES = [
   {
+    id: '2026-12-18-methode',
+    date: '2026-12-18',
+    fr: {
+      title: 'La méthode, refaite',
+      items: [
+        '**La méthode** montre ta journée en une barre de couleurs (matin ou soir) : touche un bloc pour voir l’étape et pourquoi on la fait.',
+        'Chaque étape a son heure et sa durée, avec les pauses et le repas à leur place.',
+        'Le bouton **Retour** reste en haut de l’écran quand tu descends, sur tous les appareils.',
+        'Superviseurs : l’accueil montre **Hier en bref** (ce que personne n’a fait, les notes, les trous dans l’horaire) au lieu des exercices.',
+      ],
+    },
+    en: {
+      title: 'The method, remade',
+      items: [
+        '**The method** shows your day as one bar of colors (morning or evening): tap a block to see the step and why we do it.',
+        'Every step has its time and length, with breaks and lunch in their place.',
+        'The **Back** button stays at the top of the screen as you scroll, on every device.',
+        'Supervisors: home now shows **Yesterday at a glance** (what nobody did, notes, schedule gaps) instead of exercises.',
+      ],
+    },
+  },
+  {
     id: '2026-10-28-final',
     date: '2026-10-28',
     fr: {

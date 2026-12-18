@@ -94,6 +94,11 @@ export const METHOD = {
     tipsSub: 'Toutes les étapes',
     source: 'Basé sur le manuel de référence du gym (17 octobre 2026).',
     shiftTab: { 1: 'Matin', 2: 'Soir' },
+    dayLede: 'Ta journée de ménage, d’un coup d’œil. Touche un bloc pour voir pourquoi.',
+    stepsTitle: 'Étape par étape',
+    legend: { r: 'Ouvrir et fermer', b: 'Guenilles et spinning', y: 'Déchets', g: 'Gym', w: 'Cardio et musculation', k: 'Bureaux et semaine', rest: 'Pause et repas' },
+    blockA11y: (t, at, min) => `${t}, ${at}, ${min} minutes`,
+    moreGestures: (n) => `${n} gestes`,
   },
   en: {
     title: 'The method',
@@ -185,5 +190,10 @@ export const METHOD = {
     tipsSub: 'Every step',
     source: 'Based on the gym’s reference manual (October 17, 2026).',
     shiftTab: { 1: 'Morning', 2: 'Evening' },
+    dayLede: 'Your cleaning day at a glance. Tap a block to see why.',
+    stepsTitle: 'Step by step',
+    legend: { r: 'Open and close', b: 'Rags and spinning', y: 'Trash', g: 'Gym', w: 'Cardio and weights', k: 'Offices and weekly', rest: 'Breaks and meals' },
+    blockA11y: (t, at, min) => `${t}, ${at}, ${min} minutes`,
+    moreGestures: (n) => `${n} moves`,
   },
 };
