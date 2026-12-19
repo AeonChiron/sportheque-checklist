@@ -5928,7 +5928,7 @@ function smallLinks() {
   return `<nav class="hb-links" aria-label="${esc(t('moreLinks'))}">
     <button type="button" class="hb-link" data-hub="method">${hubIco('method')}<span><b>${esc(t('tMethod'))}</b><small>${esc(t('tMethodSub'))}</small></span>${CHEV_R}</button>
     ${cleanLink()}
-    ${bossWatching() ? `<button type="button" class="hb-link" data-hub="supplies">${hubIco('box')}<span><b>${esc(t('spTitle'))}</b><small>${esc(suppliesSub())}</small></span>${CHEV_R}</button>` : ''}
+    ${bossWatching() && suppliesReady() ? `<button type="button" class="hb-link" data-hub="supplies">${hubIco('box')}<span><b>${esc(t('spTitle'))}</b><small>${esc(suppliesSub())}</small></span>${CHEV_R}</button>` : ''}
     ${!bossWatching() && session.mode === 'accounts' && !isVisitor() ? `<button type="button" class="hb-link" data-hub="idea">${hubIco('send')}<span><b>${esc(t('tIdea'))}</b><small>${esc(t('tIdeaSub'))}</small></span>${CHEV_R}</button>` : ''}
   </nav>`;
 }
@@ -5942,7 +5942,7 @@ function hubEmployee() {
     <nav class="hb-tiles" aria-label="${esc(t('hubAsk'))}">
       ${tile('plan', 'plan', t('tPlan'), t('tPlanSub'))}
       ${tile('flag', 'flag', t('tFlag'), t('tFlagSub'))}
-      ${tile('supplies', 'box', t('spTile'), suppliesSub())}
+      ${suppliesReady() ? tile('supplies', 'box', t('spTile'), suppliesSub()) : (loadSupplies(), '')}
       ${fixable ? tile('mine', 'mine', t('tMine'), t('tMineSub'), `<span class="hb-badge num">${esc(t('fixBadge', fixable))}</span>`) : ''}
     </nav>
     ${smallLinks()}`;
@@ -6150,6 +6150,8 @@ function loadSupplies(force = false) {
     if (current === 'hub') renderHub({ animate: false });
   });
 }
+// Le serveur connaît les fournitures (sinon, pas encore publié sur Netlify) : la tuile n'apparaît qu'alors.
+const suppliesReady = () => supplies.low !== null;
 const lowSupplies = () => (supplies.low ? SUPPLIES.filter((x) => supplies.low[x.k]).map((x) => ({ ...x, name: x[lang()], ...supplies.low[x.k] })) : []);
 function suppliesSub() {
   loadSupplies();
