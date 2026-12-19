@@ -136,6 +136,10 @@ window.addEventListener('popstate', (e) => {
 });
 
 let navOverride = ''; // une transition spéciale pour le prochain changement d'écran (ex. « rush » après l'envoi)
+// Au démarrage, l'app passe par un écran vide avant le plancher : pas de fondu entre les deux
+// (il montrait un rectangle bleu, le rail de côté figé). Les fondus commencent au premier geste.
+let userActed = false;
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { userActed = true; }, { once: true, capture: true });
 function show(id) {
   paintAdminTools();
   const prev = current;
@@ -147,7 +151,8 @@ function show(id) {
   const target = document.getElementById(id);
   if (id === 'auth') pool().start(); else poolCtl?.stop();
   document.documentElement.classList.toggle('on-floor', id === 'auth'); // la page du plancher ne défile pas
-  if (id === 'auth') requestAnimationFrame(() => window.scrollTo(0, 0));
+  if (id !== 'auth') document.documentElement.classList.remove('boot-floor', 'intro'); // l'entrée lente : seulement la première fois
+  if (id === 'auth') requestAnimationFrame(() => { window.scrollTo(0, 0); fitGymName(); });
   placeQuickBar(id);
   paintTabBar();
   if (id === 'hub') { const hb = $('#hubBack'); hb.hidden = !canGoBack(); hb.querySelector('span').textContent = t('goBack'); }
@@ -161,7 +166,7 @@ function show(id) {
     clearTimeout(target.enterTimer);
     target.enterTimer = setTimeout(() => target.classList.remove('enter'), 800); // pas de reprise à chaque mise à jour
   };
-  if (prev && document.startViewTransition && !reducedMotion() && !document.hidden) {
+  if (prev && userActed && document.startViewTransition && !reducedMotion() && !document.hidden) {
     // Propriétaire : glisser quand on va plus loin, fondu entre les onglets de la barre du bas.
     const tabs = tabOf(prev) && tabOf(id) && tabOf(prev) !== tabOf(id) && TAB_ROOTS.has(id) && TAB_ROOTS.has(prev);
     document.documentElement.dataset.nav = navOverride || (tabs ? 'tab' : (RANK[id] ?? 0) < (RANK[prev] ?? 0) ? 'back' : 'fwd');
@@ -281,6 +286,29 @@ function renderBrand() {
   for (const el of document.querySelectorAll('#brand, [data-brand]')) el.innerHTML = html;
 }
 
+// Le nom du gym ne doit jamais être coupé (propriétaire : le « e » manquait sur un grand écran
+// d'ordinateur). On mesure le vrai texte, dans la vraie police, et on rapetisse s'il dépasse.
+function fitGymName() {
+  const gym = $('#poolGym'), word = gym?.querySelector('[aria-hidden]');
+  if (!word || gym.hidden) return;
+  word.style.fontSize = '';
+  // Les deux en pixels d'écran (le zoom des grands écrans change les autres mesures).
+  const room = gym.getBoundingClientRect().width, need = word.getBoundingClientRect().width;
+  if (!room || !need) return; // écran caché : on refera la mesure quand il paraît
+  // Quelques passes : la largeur ne suit pas tout à fait la taille (espaces entre les lettres, police variable).
+  let k = 1, w = need;
+  for (let n = 0; n < 4 && w > room * 0.96; n++) {
+    k *= (room * 0.95) / w;
+    word.style.fontSize = `${k.toFixed(4)}em`;
+    w = word.getBoundingClientRect().width;
+  }
+}
+if ($('#poolGym')) {
+  new ResizeObserver(() => fitGymName()).observe($('#poolGym'));
+  document.fonts?.ready.then(fitGymName);
+  document.fonts?.addEventListener?.('loadingdone', () => fitGymName()); // la vraie police arrive après la première mesure
+}
+
 function paintStatic() {
   document.documentElement.lang = lang() === 'en' ? 'en-CA' : 'fr-CA';
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(roleKey(el.dataset.t));
@@ -298,6 +326,7 @@ function paintStatic() {
     gym.dataset.txt = name;
     gym.innerHTML = `<span class="sr-only">${esc(name)}</span><span aria-hidden="true">${[...name].map((c, i) => `<i style="--i:${i}">${esc(c)}</i>`).join('')}</span>`;
     gym.hidden = !name;
+    fitGymName();
   }
   const lines = t('dailyLines'), day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
   if ($('#poolCheer') && Array.isArray(lines)) $('#poolCheer').textContent = lines[day % lines.length];

@@ -109,8 +109,10 @@ export function initAuth(onChange) {
   }
   session.token = saved?.token || '';
   session.user = saved?.user || null;
-  let last = 'none';
-  try { last = localStorage.getItem(MODE) || 'none'; } catch { /* ignore */ }
+  // Première visite : on suppose des comptes (le vrai site en a toujours). Avant, l'écran
+  // « Personnaliser mon quart » (sans comptes) clignotait le temps que le serveur réponde.
+  let last = 'accounts';
+  try { last = localStorage.getItem(MODE) || 'accounts'; } catch { /* ignore */ }
   session.mode = session.token ? 'accounts' : last;
   const before = `${session.mode}|${Boolean(session.user)}`;
   request('auth', { timeout: 6000 })

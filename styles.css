@@ -4382,3 +4382,37 @@ html.calm-mode .md-step.flash { animation: none; }
 .md-zone small { overflow-wrap: break-word; hyphens: auto; }
 @media (max-width: 360px) { .md-zone { padding: 14px 8px; } .md-zone small { font-size: 12px; } }
 .md-zone { align-content: center; }
+
+/* ---- L'entrée du plancher (propriétaire, 19 déc. : « plus douce, plus avancée ») ----
+   Avant que l'app démarre : le bleu du plancher tout de suite (plus d'écran gris).
+   Puis, une seule fois : la lumière s'allume sur le plancher, le nom se pose lettre par
+   lettre dans un léger flou, le sous-titre se resserre, le lapin monte, puis les boutons
+   un après l'autre. Pas de rebond : tout ralentit en douceur jusqu'à sa place. */
+html.boot-floor body { background: linear-gradient(#47a8ea, #2a80c8) fixed; }
+html.boot-floor[data-theme="dark"] body { background: linear-gradient(#1d5f9e, #0e365f) fixed; }
+html.boot-floor .env { display: none; }
+html.intro #auth.pool-screen { background: linear-gradient(#47a8ea, #2a80c8); }
+html.intro[data-theme="dark"] #auth.pool-screen { background: linear-gradient(#1d5f9e, #0e365f); }
+html.intro #auth, html.intro #auth > * { animation: none; }
+html.intro #auth .pool { animation: in-floor 1s cubic-bezier(.16, 1, .3, 1) both; }
+html.intro #auth .pool-top { animation: in-fade .7s ease-out .2s both; }
+html.intro #auth .pool-head { animation: none; }
+html.intro #auth .pool-gym i { animation: in-letter .95s cubic-bezier(.16, 1, .3, 1) calc(.08s + var(--i) * .04s) both, gym-wave 8s ease-in-out calc(2.4s + var(--i) * .07s) infinite; }
+html.intro #auth .pool-app { animation: in-track 1.1s cubic-bezier(.16, 1, .3, 1) .35s both; }
+html.intro #auth .mascot-float { animation: in-bunny 1.1s cubic-bezier(.16, 1, .3, 1) .15s both; }
+html.intro #auth .pool-cheer { animation: in-soft .9s cubic-bezier(.16, 1, .3, 1) .45s both; }
+html.intro #auth .pool-cta { animation: in-soft .9s cubic-bezier(.16, 1, .3, 1) .55s both; }
+html.intro #auth .pool-cta::after { animation-delay: 1.4s; }
+html.intro #auth .pool-links > * { animation: in-soft .9s cubic-bezier(.16, 1, .3, 1) .65s both; }
+html.intro #auth .pool-links > :nth-child(2) { animation-delay: .71s; }
+html.intro #auth .pool-fict { animation: in-soft .9s cubic-bezier(.16, 1, .3, 1) .78s both; }
+@keyframes in-floor { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+@keyframes in-fade { from { opacity: 0; } }
+@keyframes in-letter { from { opacity: 0; transform: translateY(.3em) scale(.96); filter: blur(10px); } 60% { filter: blur(0); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes in-track { from { opacity: 0; letter-spacing: .55em; filter: blur(4px); } to { opacity: .95; filter: none; } }
+@keyframes in-bunny { from { opacity: 0; translate: 0 36px; } to { opacity: 1; translate: 0 0; } }
+@keyframes in-soft { from { opacity: 0; translate: 0 16px; filter: blur(6px); } to { opacity: 1; translate: 0 0; filter: none; } }
+@media (prefers-reduced-motion: reduce) {
+  html.intro #auth .pool, html.intro #auth .pool-top, html.intro #auth .pool-gym i, html.intro #auth .pool-app, html.intro #auth .mascot-float,
+  html.intro #auth .pool-cheer, html.intro #auth .pool-cta, html.intro #auth .pool-links > *, html.intro #auth .pool-fict { animation: in-fade .4s ease-out both; }
+}
