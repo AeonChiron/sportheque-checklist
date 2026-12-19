@@ -7365,7 +7365,7 @@ setInterval(() => { if (!document.hidden && current === 'hub' && !bossWatching()
 document.addEventListener('click', (ev) => {
   const go = ev.target.closest('[data-go]');
   if (!go) return;
-  if (go.dataset.go === 'hub') { openHub({ keep: true }); return; }
+  if (go.dataset.go === 'hub') { if (accounts() && !session.user) goFront(); else openHub({ keep: true }); return; } // sans compte (La méthode partagée) : la page d'entrée
   if (go.dataset.go === 'mine') { openMine({ keep: true }); return; }
   if (go.dataset.go === 'home' && session.user && !state) { openHub(); return; } // l'accueil, c'est le tableau de bord
   if (go.dataset.go === 'apercu-keep') { openApercu({ keep: true }); return; }
@@ -7394,6 +7394,8 @@ document.addEventListener('click', (ev) => {
 function route() {
   const h = location.hash;
   if (h.startsWith('#r=')) return openReviewFromHash();
+  // Propriétaire (19 déc.) : les pages générales (La méthode) s'ouvrent sans compte, pour qu'on puisse partager le lien.
+  if (h === '#methode') return openMethod();
   if (accounts() && !session.user) return openAuth(); // le lien demandé s'ouvre après la connexion
   if (h.startsWith('#probleme=')) return openProblem(decodeURIComponent(h.slice(10)));
   if (h === '#patron') return openBoss();
@@ -7401,7 +7403,6 @@ function route() {
   if (h === '#mes-quarts') return openMine();
   if (h === '#horaire') return openPlan();
   if (h === '#quart') return openGlance();
-  if (h === '#methode') return openMethod();
   if (h === '#preferences') return session.user ? openPrefs() : goFront();
   if (h.startsWith('#fiche=')) return isBoss() ? openPerson(decodeURIComponent(h.slice(7))) : openHub();
   if (h === '#equipe') return session.user ? openTeamWeek() : goFront();
