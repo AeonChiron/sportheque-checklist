@@ -4351,7 +4351,7 @@ $('#qbTasks').addEventListener('click', () => { if (state) openChecklist(); });
 // Employé : Accueil · Mon quart · Historique · Équipe. Superviseur : Accueil · Signalements · Rapports · Équipe.
 // Cachée pendant le quart (la checklist a sa propre barre), à l'envoi et sur la page bleue.
 const TAB_HIDDEN = new Set(['auth', 'setup', 'checklist', 'finish', 'sent', 'review', 'poster', 'problem']);
-const TAB_ROOTS = new Set(['hub', 'mine', 'glance', 'teamweek', 'todaygym', 'boss', 'history', 'plan', 'method', 'apercu', 'prefs', 'person']);
+const TAB_ROOTS = new Set(['clean', 'hub', 'mine', 'glance', 'teamweek', 'todaygym', 'boss', 'history', 'plan', 'method', 'apercu', 'prefs', 'person']);
 const TAB_ICO = {
   hub: '<path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
   shift: '<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3h6v1.5M8.5 11l2 2 4-4M8.5 17h7"/>',
@@ -4368,7 +4368,7 @@ function tabOf(id) {
   if (id === 'history') return bossWatching() ? 'reports' : 'history';
   if (id === 'boss') return 'problems';
   if (id === 'teamweek' || id === 'todaygym' || id === 'apercu') return 'team';
-  if (id === 'method' || id === 'prefs') return 'hub';
+  if (id === 'method' || id === 'prefs' || id === 'clean') return 'hub';
   if (id === 'person') return 'team';
   return '';
 }
@@ -5572,7 +5572,7 @@ function goProtocol() {
 //  2. il ouvre le tableau de bord : tout ce qu'on peut faire, du plus utile au moins utile.
 // Mots simples, gros boutons, une chose par carte.
 // ======================================================================
-Object.assign(NAV_HASH, { hub: '#accueil', mine: '#mes-quarts', plan: '#horaire', glance: '#quart', method: '#methode', teamweek: '#equipe', todaygym: '#aujourdhui' });
+Object.assign(NAV_HASH, { hub: '#accueil', mine: '#mes-quarts', plan: '#horaire', glance: '#quart', method: '#methode', teamweek: '#equipe', todaygym: '#aujourdhui', clean: '#propre' });
 Object.assign(RANK, { hub: 0.5, mine: 5, plan: 5, glance: 5.5, method: 5, teamweek: 5, todaygym: 5 });
 REVIEW_BACK.mine = ['mine', 'tMine'];
 
@@ -5793,10 +5793,10 @@ async function ensureWeek(mon, force = false) {
 }
 const shiftsOn = (d) => wk.days[mondayOf(d)]?.[d] || [];
 // La semaine vit dans « Historique » (employé) et sur le tableau de bord (superviseur).
-function rerenderWeek() { if (current === 'hub') renderHub({ animate: false }); else if (current === 'mine') renderMine({ animate: false }); }
+function rerenderWeek() { if (current === 'hub') renderHub({ animate: false }); else if (current === 'mine') renderMine({ animate: false }); else if (current === 'clean') renderClean(); }
 // Le résumé d'une journée, pour tout le gym.
-function dayDigest(d) {
-  const list = shiftsOn(d);
+function dayDigest(d, only = 0) {
+  const list = shiftsOn(d).filter((s) => !only || s.shift === only); // only : 1 matin, 2 soir (Gym propre)
   const done = new Map(), left = new Map(), zoneOf = new Map(), flags = [], notes = [];
   let n = 0, tot = 0;
   for (const s of list) {
@@ -5909,6 +5909,7 @@ async function openDaySheet(d) {
 function smallLinks() {
   return `<nav class="hb-links" aria-label="${esc(t('moreLinks'))}">
     <button type="button" class="hb-link" data-hub="method">${hubIco('method')}<span><b>${esc(t('tMethod'))}</b><small>${esc(t('tMethodSub'))}</small></span>${CHEV_R}</button>
+    ${cleanLink()}
     ${bossWatching() ? `<button type="button" class="hb-link" data-hub="supplies">${hubIco('box')}<span><b>${esc(t('spTitle'))}</b><small>${esc(suppliesSub())}</small></span>${CHEV_R}</button>` : ''}
     ${!bossWatching() && session.mode === 'accounts' && !isVisitor() ? `<button type="button" class="hb-link" data-hub="idea">${hubIco('send')}<span><b>${esc(t('tIdea'))}</b><small>${esc(t('tIdeaSub'))}</small></span>${CHEV_R}</button>` : ''}
   </nav>`;
@@ -6173,6 +6174,62 @@ function openSupplies() {
     });
   });
 }
+// ---------- Gym propre (propriétaire, 19 déc.) : une note en mots, pas un % ----------
+// Les 2 derniers quarts finis (soir, matin…) sur 4 jours. Un quart prévu que personne n'a envoyé compte 0 :
+// un quart manqué fait baisser la note, comme le propriétaire l'a demandé. Jamais de nom.
+const CLEAN_LEVELS = ['clean4', 'clean3', 'clean2', 'clean1']; // très propre → malpropre
+function cleanSlots() {
+  const out = [];
+  const n = new Date(), nowM = n.getHours() * 60 + n.getMinutes();
+  for (let k = 0; k <= 3 && out.length < 2; k++) {
+    const d = addDays(todayISO(), -k);
+    if (!wk.days[mondayOf(d)]) return null; // pas encore chargé : on ne dit pas « Pas fait » pour rien
+    for (const sh of [2, 1]) {
+      if (out.length >= 2) break;
+      if (k === 0 && nowM < toMin(SHIFTS[sh].end)) continue; // pas encore fini
+      const dg = dayDigest(d, sh);
+      const sent = dg.shifts.filter((s) => !s.open);
+      const planned = boss.teamLoaded && peopleOn(d).emp.some((tg) => (sh === 1) === isAM(tg));
+      if (!sent.length && !planned) continue; // personne de prévu : le gym ne compte pas ce quart
+      out.push({ d, sh, missed: !sent.length, pct: sent.length ? dg.pct : 0 });
+    }
+  }
+  return out;
+}
+function cleanGrade() {
+  const slots = cleanSlots();
+  if (!slots) return { slots: [], level: -2 };
+  if (!slots.length) return { slots, level: -1 };
+  const score = slots.reduce((a, x) => a + x.pct, 0) / slots.length;
+  return { slots, level: score >= 90 ? 0 : score >= 70 ? 1 : score >= 40 ? 2 : 3 };
+}
+function openClean() {
+  paintStatic();
+  if (!boss.teamLoaded && !openClean.asked) { openClean.asked = true; listTeam().then((tm) => { boss.team = tm; boss.teamLoaded = true; if (current === 'clean') renderClean(); }).catch(() => {}); }
+  const mons = [...new Set([0, 1, 2, 3].map((k) => mondayOf(addDays(todayISO(), -k))))];
+  Promise.all(mons.map((m) => ensureWeek(m))).catch(() => {}).finally(() => { if (current === 'clean') renderClean(); });
+  renderClean();
+  show('clean');
+  clearInterval(openClean.timer);
+  openClean.timer = setInterval(() => { if (current === 'clean') renderClean(); else clearInterval(openClean.timer); }, 60_000);
+}
+function renderClean() {
+  const { slots, level } = cleanGrade();
+  const word = (i) => t(CLEAN_LEVELS[i]);
+  const slotLine = (x) => `<li class="cl-slot${x.missed ? ' missed' : ''}"><span>${esc(t('clSlot', SHIFTS[x.sh][lang()].short, dayWord(x.d).toLowerCase()))}</span><b>${esc(x.missed ? t('clMissed') : word(x.pct >= 90 ? 0 : x.pct >= 70 ? 1 : x.pct >= 40 ? 2 : 3))}</b></li>`;
+  $('#cleanBody').innerHTML = `<section class="cl-card lv${level < 0 ? 'x' : level}" aria-live="polite">
+      <p class="cl-now">${esc(t('clNow'))}</p>
+      <p class="cl-word">${esc(level === -2 ? '…' : level < 0 ? t('clNone') : word(level))}</p>
+      <ol class="cl-scale" aria-hidden="true">${CLEAN_LEVELS.map((_, i) => `<li class="${i === level ? 'on' : ''}"><span></span><small>${esc(word(i))}</small></li>`).join('')}</ol>
+    </section>
+    ${slots.length ? `<p class="block-label">${esc(t('clBased'))}</p><ul class="cl-slots">${slots.map(slotLine).join('')}</ul>` : ''}
+    <p class="cl-foot">${esc(t('clHow'))}</p>`;
+}
+function cleanLink() {
+  if (!bossWatching()) return '';
+  const { level } = cleanGrade();
+  return `<button type="button" class="hb-link" data-hub="clean">${hubIco('star')}<span><b>${esc(t('clTitle'))}</b><small>${esc(level < 0 ? t('clSubNone') : t('clSub', t(CLEAN_LEVELS[level])))}</small></span>${CHEV_R}</button>`;
+}
 function briefCard() {
   if (!bossWatching() || adminHome()) return '';
   loadSupplies();
@@ -6237,7 +6294,7 @@ function groupTile(kind, list) {
   return `<button type="button" class="hb-grp g-${kind}" data-today="${kind}">
     <span class="hb-grp-top">${hubIco(lead ? 'shield' : 'team')}<b>${esc(t(lead ? 'grpLead' : 'grpEmp'))}</b>${CHEV_R}</span>
     <span class="hb-grp-n"><b class="num">${list.length}</b><small>${esc(t('grpToday'))}</small></span>
-    ${list.length ? `<span class="hb-grp-avs" aria-hidden="true">${list.slice(0, 5).map(miniAv).join('')}${list.length > 5 ? `<span class="tw-av mini more">+${list.length - 5}</span>` : ''}</span>
+    ${list.length ? `<span class="hb-grp-avs" aria-hidden="true">${(list.length > 4 ? list.slice(0, 3) : list).map(miniAv).join('')}${list.length > 4 ? `<span class="tw-av mini more">+${list.length - 3}</span>` : ''}</span>
     <span class="hb-grp-names">${esc(list.map((x) => x.name).join(', '))}</span>
     <span class="hb-grp-split"><span>AM <b class="num">${am}</b></span><span>PM <b class="num">${list.length - am}</b></span></span>`
       : `<span class="hb-grp-names quiet">${esc(t(lead ? 'grpNoLead' : 'grpNoEmp'))}</span>`}
@@ -7406,6 +7463,7 @@ document.addEventListener('click', (ev) => {
   if (k === 'flag') { openFlag(); return; }
   if (k === 'method') { openMethod(); return; }
   if (k === 'supplies') { openSupplies(); return; }
+  if (k === 'clean') { openClean(); return; }
   if (k === 'idea') { openIdeas(); return; }
   if (k === 'teamweek') { openTeamWeek(); return; }
   if (k === 'myhours') { openQuickSchedule(); return; }
@@ -7472,6 +7530,7 @@ function route() {
   if (h === '#mes-quarts') return openMine();
   if (h === '#horaire') return openPlan();
   if (h === '#quart') return openGlance();
+  if (h === '#propre') return isBoss() ? openClean() : openHub();
   if (h === '#preferences') return session.user ? openPrefs() : goFront();
   if (h.startsWith('#fiche=')) return isBoss() ? openPerson(decodeURIComponent(h.slice(7))) : openHub();
   if (h === '#equipe') return session.user ? openTeamWeek() : goFront();

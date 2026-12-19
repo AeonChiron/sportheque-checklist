@@ -3,6 +3,30 @@
 // grosse mise à jour; les avis de l'admin (serveur + courriel) guident la suivante.
 export const UPDATES = [
   {
+    id: '2026-12-19-fournitures',
+    date: '2026-12-19',
+    fr: {
+      title: 'Il manque…, Gym propre, inscription ouverte',
+      items: [
+        '**Il manque…** : touche ce qui manque (essuie-tout, papier brun, désinfectant, savon à lessive, sacs, guenilles, mouchoirs). Le superviseur le voit dans « Hier en bref » et coche « Acheté ». Jamais de nom.',
+        '**Gym propre** (superviseurs) : une note en mots, de Très propre à Malpropre, selon les 2 derniers quarts. Un quart manqué fait baisser la note.',
+        'Pour l’instant, on crée son compte sans code (employé ou superviseur).',
+        '**La méthode** s’ouvre sans compte : le lien se partage.',
+        'Espacements vérifiés du petit téléphone au grand écran.',
+      ],
+    },
+    en: {
+      title: 'Running low, Clean gym, open sign-up',
+      items: [
+        '**Running low**: tap what’s missing (paper towels, brown paper, disinfectant, laundry detergent, bags, rags, tissues). Supervisors see it in “Yesterday at a glance” and tap “Bought”. Never a name.',
+        '**Clean gym** (supervisors): a grade in words, from Very clean to Dirty, from the last 2 shifts. A missed shift lowers it.',
+        'For now, you sign up with no code (employee or supervisor).',
+        '**The method** opens without an account: the link can be shared.',
+        'Spacing checked from the small phone to the big screen.',
+      ],
+    },
+  },
+  {
     id: '2026-12-18-methode',
     date: '2026-12-18',
     fr: {

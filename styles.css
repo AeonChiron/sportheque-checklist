@@ -4348,3 +4348,37 @@ html.calm-mode .md-step.flash { animation: none; }
 .sp-row .btn.small { min-height: 44px; padding-inline: 14px; flex: none; }
 .sp-done { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 600; font-size: 14px; padding-inline: 8px; }
 .sp-done svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; }
+
+/* 19 déc. : Gym propre (4 notes en mots, pour l'accueil) */
+#clean .cl-card { --c: #8a8f86; position: relative; overflow: hidden; padding: 26px 22px 22px; border-radius: 28px; color: #fff; background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--c) 70%, #fff) 0%, var(--c) 55%, color-mix(in srgb, var(--c) 70%, #000) 100%); box-shadow: 0 18px 40px -18px color-mix(in srgb, var(--c) 70%, transparent); }
+#clean .cl-card.lv0 { --c: #1f9d57; } #clean .cl-card.lv1 { --c: #2b7fd6; } #clean .cl-card.lv2 { --c: #d98a12; } #clean .cl-card.lv3 { --c: #d33a32; }
+.cl-now { margin: 0; font-weight: 600; font-size: 17px; opacity: .92; }
+.cl-word { margin: 6px 0 22px; font: 700 clamp(44px, 13vw, 96px)/1 var(--display); letter-spacing: -.01em; text-wrap: balance; }
+.cl-scale { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.cl-scale li { display: grid; gap: 6px; }
+.cl-scale span { height: 8px; border-radius: 99px; background: rgba(255, 255, 255, .3); }
+.cl-scale li.on span { background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, .25); }
+.cl-scale small { font-size: 12px; line-height: 1.2; opacity: .8; }
+.cl-scale li.on small { opacity: 1; font-weight: 700; }
+.cl-slots { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cl-slot { display: flex; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); font-size: 16px; }
+.cl-slot.missed b { color: #c0392b; }
+.cl-foot { color: var(--muted); font-size: 14px; line-height: 1.45; margin: 16px 2px 0; }
+@media (min-width: 760px) { #clean .cl-card { padding: 40px 40px 34px; } .cl-now { font-size: 22px; } .cl-scale small { font-size: 14px; } }
+#clean .block-label { margin-top: 22px; }
+
+/* 19 déc. : espacements mesurés sur 6 écrans (320 → 1440 px) */
+.md-wrap { grid-template-columns: minmax(0, 1fr); }        /* au 320 px, la carte du haut poussait tout à droite (16 px à gauche, 6 à droite) */
+.hb-grp { grid-template-columns: minmax(0, 1fr); }         /* la tuile suit l'écran, pas sa rangée de visages */
+.hb-grp-avs { min-width: 0; }
+.hb-grp .tw-av.mini { margin-left: -9px; }
+@media (max-width: 360px) { .hb-grp .tw-av.mini { margin-left: -12px; } }
+.hg-fact { padding: 12px; }                                /* le texte était à 7 px du bord */
+.md-ladder li { padding: 16px 18px; }                       /* le numéro était à 6 px du bord */
+.md-zone { padding: 16px 12px; }                            /* la lettre A/B/C touchait presque le haut */
+.wk-arrow { width: 44px; height: 44px; }                    /* doigt : 44 px au moins */
+.pw-eye { min-width: 44px; min-height: 44px; display: grid; place-items: center; right: 6px; }
+.md-zones { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.md-zone small { overflow-wrap: break-word; hyphens: auto; }
+@media (max-width: 360px) { .md-zone { padding: 14px 8px; } .md-zone small { font-size: 12px; } }
+.md-zone { align-content: center; }
