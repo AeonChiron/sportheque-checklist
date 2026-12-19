@@ -851,3 +851,19 @@ test('Inscription ouverte (OPEN_SIGNUP) : employé et superviseur sans code, jam
   const ad2 = await post({ action: 'signup', email: 'a@x.ca', name: 'Al', password: 'secret1', role: 'admin', code: 'Secret-admin' });
   assert.equal(ad2.status, 200);
 });
+
+test('Fournitures : n’importe qui dit ce qui manque (sans nom), seul un superviseur coche « Acheté »', async () => {
+  const a = createApi({ getStore: memoryStores(), env: () => ({ TEAM_CODE: 'e', BOSS_CODE: 'p' }) });
+  const post = (path, b, tok) => a(new Request(`http://x/api/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(tok ? { authorization: `Bearer ${tok}` } : {}) }, body: JSON.stringify(b) }));
+  const emp = (await (await post('auth', { action: 'signup', email: 'e@x.ca', name: 'Emma', password: 'secret1', role: 'employee', code: 'e' })).json()).token;
+  const boss = (await (await post('auth', { action: 'signup', email: 'b@x.ca', name: 'Bo', password: 'secret1', role: 'boss', code: 'p' })).json()).token;
+  const r = await post('supplies', { action: 'low', key: 'brownpaper' }, emp);
+  assert.equal(r.status, 200);
+  const d = await r.json();
+  assert.ok(d.low.brownpaper);
+  assert.ok(!JSON.stringify(d).includes('Emma'));
+  assert.equal((await post('supplies', { action: 'low', key: 'caviar' }, emp)).status, 400);
+  assert.equal((await post('supplies', { action: 'bought', key: 'brownpaper' }, emp)).status, 403);
+  const done = await (await post('supplies', { action: 'bought', key: 'brownpaper' }, boss)).json();
+  assert.deepEqual(done.low, {});
+});

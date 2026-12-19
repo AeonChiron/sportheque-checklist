@@ -4336,3 +4336,15 @@ html.calm-mode .md-step.flash { animation: none; }
 .md-step.p-g { --c: var(--plate-g); } .md-step.p-w { --c: #b9b6ad; } .md-step.p-k { --c: #7d817a; }
 .md-step.rest { border-left-color: var(--line); }
 :root[data-theme="dark"] .md-hero .segmented button[aria-selected="true"] { color: var(--ink); }
+
+/* 19 déc. : Fournitures « Il manque… » */
+.t-supplies .hb-ico { background: linear-gradient(145deg, #c79a5b, #8a5a24); --tc: rgba(138, 90, 36, .8); }
+.sp-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.sp-row { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); min-height: 60px; }
+.sp-row.is-low { border-color: color-mix(in srgb, #c79a5b 55%, var(--line)); background: color-mix(in srgb, #c79a5b 10%, var(--surface)); }
+.sp-name { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.sp-name b { font: 700 16px/1.2 var(--font); }
+.sp-name small { color: var(--muted); font-size: 13px; }
+.sp-row .btn.small { min-height: 44px; padding-inline: 14px; flex: none; }
+.sp-done { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 600; font-size: 14px; padding-inline: 8px; }
+.sp-done svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; }

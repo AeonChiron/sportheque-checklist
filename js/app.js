@@ -5578,6 +5578,7 @@ REVIEW_BACK.mine = ['mine', 'tMine'];
 
 const HUB_ICO = {
   mine: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4M12 8v4l3 2"/></svg>',
+  box: '<svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>',
   plan: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3M8 17h6"/></svg>',
   flag: '<svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
   method: '<svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h5v17H6a2 2 0 0 0-2 2zM20 5a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 1 2 2z"/></svg>',
@@ -5908,6 +5909,7 @@ async function openDaySheet(d) {
 function smallLinks() {
   return `<nav class="hb-links" aria-label="${esc(t('moreLinks'))}">
     <button type="button" class="hb-link" data-hub="method">${hubIco('method')}<span><b>${esc(t('tMethod'))}</b><small>${esc(t('tMethodSub'))}</small></span>${CHEV_R}</button>
+    ${bossWatching() ? `<button type="button" class="hb-link" data-hub="supplies">${hubIco('box')}<span><b>${esc(t('spTitle'))}</b><small>${esc(suppliesSub())}</small></span>${CHEV_R}</button>` : ''}
     ${!bossWatching() && session.mode === 'accounts' && !isVisitor() ? `<button type="button" class="hb-link" data-hub="idea">${hubIco('send')}<span><b>${esc(t('tIdea'))}</b><small>${esc(t('tIdeaSub'))}</small></span>${CHEV_R}</button>` : ''}
   </nav>`;
 }
@@ -5921,6 +5923,7 @@ function hubEmployee() {
     <nav class="hb-tiles" aria-label="${esc(t('hubAsk'))}">
       ${tile('plan', 'plan', t('tPlan'), t('tPlanSub'))}
       ${tile('flag', 'flag', t('tFlag'), t('tFlagSub'))}
+      ${tile('supplies', 'box', t('spTile'), suppliesSub())}
       ${fixable ? tile('mine', 'mine', t('tMine'), t('tMineSub'), `<span class="hb-badge num">${esc(t('fixBadge', fixable))}</span>`) : ''}
     </nav>
     ${smallLinks()}`;
@@ -6107,8 +6110,72 @@ function briefGaps() {
   }
   return out;
 }
+// ---------- Fournitures (propriétaire, 19 déc.) : « Il manque… » ----------
+// N'importe qui dit ce qui manque; le superviseur le voit dans « Hier en bref » et coche « Acheté ».
+// Jamais le nom de qui l'a dit. Sans serveur (pas encore publié sur Netlify), la tuile ne montre rien de faux.
+const SUPPLIES = [
+  { k: 'towels', fr: 'Essuie-tout', en: 'Paper towels' },
+  { k: 'brownpaper', fr: 'Papier brun', en: 'Brown paper' },
+  { k: 'disinfectant', fr: 'Désinfectant', en: 'Disinfectant' },
+  { k: 'detergent', fr: 'Savon à lessive', en: 'Laundry detergent' },
+  { k: 'bags', fr: 'Sacs à poubelle', en: 'Garbage bags' },
+  { k: 'rags', fr: 'Guenilles propres', en: 'Clean rags' },
+  { k: 'tissues', fr: 'Mouchoirs', en: 'Tissues' },
+];
+const supplies = { low: null, at: 0, busy: false };
+function loadSupplies(force = false) {
+  if (!session.user || supplies.busy || (!force && Date.now() - supplies.at < 60_000)) return;
+  supplies.busy = true;
+  request('supplies').then((r) => { supplies.low = r.low || {}; }).catch(() => {}).finally(() => {
+    supplies.busy = false; supplies.at = Date.now();
+    if (current === 'hub') renderHub({ animate: false });
+  });
+}
+const lowSupplies = () => (supplies.low ? SUPPLIES.filter((x) => supplies.low[x.k]).map((x) => ({ ...x, name: x[lang()], ...supplies.low[x.k] })) : []);
+function suppliesSub() {
+  loadSupplies();
+  const low = lowSupplies();
+  return low.length ? t('spSubLow', low.map((x) => x.name).join(', ')) : t('spSub');
+}
+function openSupplies() {
+  loadSupplies(true);
+  const lead = bossWatching();
+  const paint = (root) => {
+    const list = root.querySelector('#spList');
+    if (!list) return;
+    list.innerHTML = SUPPLIES.map((x) => {
+      const low = supplies.low?.[x.k];
+      const since = low ? t('spSince', dayWord(low.at.slice(0, 10)).toLowerCase()) : '';
+      const btn = low
+        ? (lead ? `<button type="button" class="btn small primary" data-sp-bought="${x.k}">${esc(t('spBought'))}</button>` : `<span class="sp-done">${HUB_ICO.check}${esc(t('spAlready'))}</span>`)
+        : `<button type="button" class="btn small ghost" data-sp-low="${x.k}">${esc(t('spLow'))}</button>`;
+      return `<li class="sp-row${low ? ' is-low' : ''}"><span class="sp-name"><b>${esc(x[lang()])}</b>${since ? `<small>${esc(since)}</small>` : ''}</span>${btn}</li>`;
+    }).join('');
+  };
+  const send = async (root, action, key) => {
+    try {
+      const r = await request('supplies', { method: 'POST', body: { action, key } });
+      supplies.low = r.low || {}; supplies.at = Date.now();
+      sfx('tick');
+      toast(t(action === 'low' ? 'spThanks' : 'spBoughtToast'));
+      paint(root);
+      if (current === 'hub') renderHub({ animate: false });
+    } catch { toast(t('spOffline'), 'bad'); }
+  };
+  openSheet(`<div class="sheet-head"><p class="eyebrow">${esc(t('spEyebrow'))}</p><h2>${esc(t('spTitle'))}</h2></div>
+    <p class="lede">${esc(t(lead ? 'spLedeBoss' : 'spLede'))}</p>
+    <ul class="sp-list" id="spList"></ul>`, (root) => {
+    paint(root);
+    const wait = setInterval(() => { if (!root.isConnected) clearInterval(wait); else if (supplies.at) { paint(root); clearInterval(wait); } }, 300);
+    root.addEventListener('click', (e) => {
+      const lo = e.target.closest('[data-sp-low]'); if (lo) { lo.disabled = true; send(root, 'low', lo.dataset.spLow); return; }
+      const bo = e.target.closest('[data-sp-bought]'); if (bo) { bo.disabled = true; send(root, 'bought', bo.dataset.spBought); }
+    });
+  });
+}
 function briefCard() {
   if (!bossWatching() || adminHome()) return '';
+  loadSupplies();
   const { d, loading } = briefDay();
   const row = (ico, tone, label, text, attr) => `<li><button type="button" class="bf-row${tone ? ` ${tone}` : ''}" ${attr}>
     <span class="bf-ico" aria-hidden="true">${HUB_ICO[ico]}</span><span class="bf-txt"><small>${esc(label)}</small><b>${text}</b></span>${CHEV_R}</button></li>`;
@@ -6139,6 +6206,7 @@ function briefCard() {
   const pending = [];
   for (let k = 0; k <= 7; k++) for (const s of shiftsOn(addDays(todayISO(), -k))) if (s.custom?.length && (s.customStatus || 'pending') === 'pending') pending.push(s);
   if (pending.length) rows.push(row('misc', 'ask', t('bfAskTitle'), esc(t('bfAsk', pending.length, pending[0].name.split(' ')[0])), 'data-hub="reports"'));
+  { const low = lowSupplies(); if (low.length) rows.push(row('box', 'ask', t('spBuy', low.length), esc(low.map((x) => x.name).join(', ')), 'data-hub="supplies"')); }
   for (const g of briefGaps()) rows.push(row('plan', 'warn', t('bfGapTitle'), esc(t(`bfGap_${g.what}`, dayWord(g.d))), 'data-hub="teamweek"'));
   const title = d && !loading ? t('bfTitle', d === addDays(todayISO(), -1) ? t('yesterday') : dayWord(d)) : t('bfTitle0');
   return `<section class="hb-brief" aria-labelledby="bfH">
@@ -7337,6 +7405,7 @@ document.addEventListener('click', (ev) => {
   if (k === 'plan') { openPlan(); return; }
   if (k === 'flag') { openFlag(); return; }
   if (k === 'method') { openMethod(); return; }
+  if (k === 'supplies') { openSupplies(); return; }
   if (k === 'idea') { openIdeas(); return; }
   if (k === 'teamweek') { openTeamWeek(); return; }
   if (k === 'myhours') { openQuickSchedule(); return; }

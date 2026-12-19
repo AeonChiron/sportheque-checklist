@@ -170,6 +170,16 @@ export async function fakeRequest(path, { method = 'GET', body } = {}) {
   // Comme le vrai serveur : les remarques des autres vont aux superviseurs seulement.
   const shown = (list) => (list || []).filter((s) => !s.open || mine(s)).map((s) => { const priv = !lead && !mine(s); return { ...s, ...(priv ? { notes: '' } : {}), uid: uidOf(s.name), mine: mine(s), items: priv ? (s.items || []).map((i) => ({ ...i, remark: '', reason: '' })) : s.items }; });
   await new Promise((r) => setTimeout(r, 60)); // un petit délai, comme un vrai réseau
+  // Fournitures : comme le vrai serveur (jamais le nom de qui l'a dit).
+  if (route === 'supplies') {
+    d.supplies = d.supplies || { brownpaper: { at: new Date(Date.now() - 864e5).toISOString(), n: 2 }, tissues: { at: new Date().toISOString(), n: 1 } };
+    if (method === 'GET') return { low: d.supplies };
+    const k = String(body?.key || '');
+    if (body?.action === 'low') d.supplies[k] = d.supplies[k] ? { ...d.supplies[k], n: (d.supplies[k].n || 1) + 1 } : { at: new Date().toISOString(), n: 1 };
+    else if (body?.action === 'bought') { if (!lead) throw err(403, 'boss'); delete d.supplies[k]; }
+    persist();
+    return { low: d.supplies };
+  }
   if (route === 'auth') {
     if (method === 'GET') return { user: pub(me) };
     if (body?.action === 'schedule') { me.schedule = body.schedule || {}; me.scheduleBy = ''; persist(); return { user: pub(me) }; }

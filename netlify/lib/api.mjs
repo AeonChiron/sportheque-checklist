@@ -18,6 +18,8 @@
 // Connexion : un jeton gardé sur le téléphone (« rester connecté », un an).
 
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
+// Ce qui peut manquer (mêmes clés que SUPPLIES dans js/app.js).
+export const SUPPLIES = ['towels', 'disinfectant', 'detergent', 'bags', 'rags', 'tissues', 'brownpaper'];
 import { sanitizeShift, mergeShift, parseDates } from '../../js/board-shape.js';
 import { sanitizeProblem, problemId, PROBLEM_ID, MAX_PROBLEM_PHOTOS, CATEGORIES as CATEGORY_NAMES } from '../../js/problem-shape.js';
 import { CONFIG } from '../../js/config.js';
@@ -1104,6 +1106,22 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
     return json({ error: 'action' }, 400);
   }
 
+  // ---------- Fournitures (propriétaire, 19 déc.) : « Il manque… » ----------
+  // N'importe qui dit ce qui manque (sans nom : jamais qui l'a dit); un superviseur coche « Acheté ».
+  async function suppliesApi(req, me) {
+    const store = getStore('supplies');
+    const low = (await store.get('low', { type: 'json' })) || {};
+    if (req.method === 'GET') return json({ low });
+    const b = await body(req, 5_000);
+    const key = String(b.key || '');
+    if (!SUPPLIES.includes(key)) return json({ error: 'invalid' }, 400);
+    if (b.action === 'low') { if (!low[key]) low[key] = { at: new Date().toISOString(), n: 1 }; else low[key].n = Math.min(99, (low[key].n || 1) + 1); }
+    else if (b.action === 'bought') { if (!lead(me)) return json({ error: 'boss' }, 403); delete low[key]; }
+    else return json({ error: 'action' }, 400);
+    await store.setJSON('low', low);
+    return json({ low });
+  }
+
   // ---------- Avis de l'admin sur les mises à jour (lus par Claude pour la suite) ----------
   async function feedbackApi(req, me) {
     if (me?.role !== 'admin') return json({ error: 'admin' }, 403);
@@ -1125,7 +1143,7 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
     const route = new URL(req.url).pathname.replace(/\/+$/, '').split('/').pop();
     try {
       if (route === 'auth') return await auth(req);
-      const routes = { users: team, board: shifts, problems: reports, alerts: alertList, push: pushApi, feedback: feedbackApi, plan: planApi, roster, people: peopleApi, ideas: ideasApi, swaps: swapsApi };
+      const routes = { users: team, board: shifts, problems: reports, alerts: alertList, push: pushApi, feedback: feedbackApi, plan: planApi, roster, people: peopleApi, ideas: ideasApi, swaps: swapsApi, supplies: suppliesApi };
       if (!routes[route]) return json({ error: 'route' }, 404);
       const me = await currentUser(req);
       if (!me) return json({ error: 'auth' }, 401);
