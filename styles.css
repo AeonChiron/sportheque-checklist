@@ -1688,7 +1688,7 @@ h1, h2 { font-family: var(--serif); font-weight: 750; font-variation-settings: '
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 #auth.pool-screen { background: #2a80c8; }
 .mascot-float { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
-.mascot-float img { display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 6px rgba(6, 38, 79, .2)); transition: scale .25s cubic-bezier(.3, 1.6, .5, 1); }
+.mascot-float img, .mascot-float canvas { display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 6px rgba(6, 38, 79, .2)); transition: scale .25s cubic-bezier(.3, 1.6, .5, 1); }
 .mascot-float.held img { scale: 1.06; }
 .pool-ui .pool-top { justify-content: space-between; }
 .mascot-home .mascot-img { display: block; width: 100%; height: auto; transform-origin: 50% 100%; animation: susie-idle 3.6s ease-in-out infinite; filter: drop-shadow(0 8px 12px rgba(20, 60, 120, .22)); }
@@ -4424,3 +4424,30 @@ html.intro #auth .pool-fict { animation: in-soft .9s cubic-bezier(.16, 1, .3, 1)
   #auth:not(.inside) .pool-cta .gs-text em { font-size: 12.5px; }
   #auth:not(.inside) .pool-cta .wb-go { width: 42px; height: 42px; }
 }
+/* ---------- L'intro (propriétaire, 19 déc.) : la vidéo du lapin au gym, sans texte, qui se fond dans l'accueil ---------- */
+.intro-film { position: fixed; inset: 0; z-index: 9500; overflow: hidden; background: #0d2c4f; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: opacity .85s ease, scale .85s cubic-bezier(.4, 0, .2, 1), filter .85s ease; }
+.intro-film.out { opacity: 0; scale: 1.12; filter: blur(14px) saturate(1.2); pointer-events: none; }
+.intro-vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 50%; background: #0d2c4f; }
+@media (orientation: landscape) and (min-width: 700px) { .intro-vid { object-position: 50% 50%; } }
+/* Pendant la vidéo, l'accueil attend en dessous (le plancher et le lapin sont déjà là). */
+#auth.pre .pool-head, #auth.pre .pool-bottom, #auth.pre .pool-top { opacity: 0; animation: none; }
+#auth.pre .pool-gym i { animation: none; }
+/* Puis « Sporthèque » tombe, grand, au milieu, et remonte à sa place; les boutons montent ensuite. */
+#auth.arrive .pool-head { animation: front-arrive 2.1s cubic-bezier(.65, 0, .25, 1) both; }
+#auth.arrive .pool-gym i { animation: gym-drop .7s cubic-bezier(.2, 1.4, .4, 1) calc(.2s + var(--i) * .06s) both, gym-wave 8s ease-in-out calc(3s + var(--i) * .07s) infinite; }
+#auth.arrive .pool-bottom, #auth.arrive .pool-top { animation: rise-in .7s cubic-bezier(.2, .9, .3, 1.2) 1.55s both; }
+#auth.pre .mascot-float { opacity: 0; }
+#auth.arrive .mascot-float { animation: hero-in .7s cubic-bezier(.2, 1.3, .4, 1) 1.35s both; }
+@keyframes hero-in { from { opacity: 0; scale: .82; } to { opacity: 1; scale: 1; } }
+@keyframes front-arrive {
+  0% { transform: translateY(var(--dy, 30vh)) scale(var(--zs, 1.45)); }
+  55% { transform: translateY(var(--dy, 30vh)) scale(var(--zs, 1.45)); }
+  100% { transform: none; }
+}
+/* Le grand bouton : le plancher s'approche, l'accueil s'efface, on « entre » dans l'horaire. */
+#auth.pulling .pool { transition: scale .62s cubic-bezier(.5, 0, .75, 0), filter .62s ease; scale: 1.18; filter: blur(3px) brightness(1.08); }
+#auth.pulling .pool-ui { transition: scale .62s cubic-bezier(.5, 0, .75, 0), opacity .5s ease .1s; scale: 1.25; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .intro-film { display: none; } #auth.arrive .pool-head, #auth.arrive .pool-bottom, #auth.arrive .pool-top { animation: none; } }
+/* Téléphone, pas connecté : le petit mot « Merci » laisse sa place au lapin, plus grand dans son coin. */
+@media (max-width: 600px) { #auth:not(.inside) .pool-cheer { display: none; } }

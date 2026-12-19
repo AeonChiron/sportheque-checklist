@@ -1,3 +1,4 @@
+import { mountAlphaVideo } from './alpha-video.js';
 // L'écran de connexion : un plancher de gym qui vient d'être lavé, vu d'en
 // haut. Tout est dessiné en code : les joints des tuiles qui ondulent sous le
 // film d'eau, les reflets des lumières qui glissent, le nom peint au sol, les
@@ -5,14 +6,18 @@
 // ou qu'on le traîne; sans geste, il reste en place et se balance doucement.
 
 const TILE = 58;
-const FOOT_X = 0.52; // ses pieds (fraction de l'image) : le pivot quand il penche
-const FOOT_Y = 0.95;
-const RATIO = 659 / 491;
-const LOOK_X = 0.56; // le milieu « visuel » du lapin (sa tête penche à droite) : c'est lui qu'on centre
+// Propriétaire (19 déc.) : le lapin ne bouge plus. Il se tient grand, dans un coin, et respire
+// (media/rabbit-idle.mp4 : il cligne des yeux, ses oreilles bougent un peu, en boucle).
+const STILL_HERO = true;
+const FOOT_X = 0.55; // ses pieds (fraction de l'image)
+const FOOT_Y = 0.97;
+const RATIO = 752 / 488;
+const LOOK_X = 0.55; // le milieu « visuel » du lapin : c'est lui qu'on centre
 
 export function mountPool(root) {
   const canvas = root.querySelector('canvas');
   const hero = root.querySelector('.mascot-float');
+  const idle = mountAlphaVideo(hero, { src: 'media/rabbit-idle.mp4', poster: 'media/rabbit-idle.webp', width: 488, height: 752, still: matchMedia('(prefers-reduced-motion: reduce)').matches });
   const ctx = canvas.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let W = 0, H = 0, dpr = 1, raf = 0, last = 0, t = 0, emit = 0;
@@ -71,6 +76,8 @@ export function mountPool(root) {
     }
   }
   function resize() {
+    // Le titre glisse à sa place après l'intro (#auth.arrive) : on mesure quand il est arrivé, sinon le lapin saute.
+    if (root.closest('#auth.arrive')) { setTimeout(resize, 400); return; }
     const r = root.getBoundingClientRect();
     dpr = Math.min(1.5, window.devicePixelRatio || 1); // 1.5 : l'eau et la lumière sont floues de toute façon, moins de travail
     W = r.width; H = r.height;
@@ -82,7 +89,9 @@ export function mountPool(root) {
     const big = root.closest('#auth')?.classList.contains('inside'); // connecté : moins de boutons, lapin plus grand
     // Grand écran (ordinateur) : le lapin grandit avec la hauteur de l'écran (propriétaire).
     const cap = big ? Math.max(250, Math.min(500, H * 0.4)) : Math.max(170, Math.min(380, H * 0.3));
-    s.size = Math.max(56, Math.min(cap, W * (big ? 0.56 : 0.38), (edges.bottom - edges.top - 40) / RATIO));
+    s.size = STILL_HERO
+      ? Math.max(56, Math.min(big ? 500 : 380, W * 0.5, (edges.bottom - edges.top - 10) / RATIO)) // il ne bouge plus : il prend toute la hauteur libre
+      : Math.max(56, Math.min(cap, W * (big ? 0.56 : 0.38), (edges.bottom - edges.top - 40) / RATIO));
     // Écran large (ordinateur, tablette couchée) : la colonne du milieu est pleine, mais les côtés sont
     // vides. Le lapin se tient debout à gauche, grand, à côté des boutons (ronde 7).
     const side = (W - Math.min(640, W)) / 2;
@@ -102,6 +111,7 @@ export function mountPool(root) {
     if (!s.touched && W > 200) {
       const h = s.size * RATIO;
       if (s.wide) { s.x = Math.max(s.size * FOOT_X + 6, side / 2 + (FOOT_X - LOOK_X) * s.size); s.y = Math.min(H - 24, Math.max(h + 20, (foot?.bottom ?? H) - r.top)); } // debout au niveau du bas des boutons
+      else if (STILL_HERO) { s.x = 10 + s.size * FOOT_X; s.y = edges.bottom - 6; } // dans le coin, en bas à gauche, debout juste au-dessus des boutons
       else { s.x = W * 0.5 + (FOOT_X - LOOK_X) * s.size; s.y = (edges.top + edges.bottom) / 2 + h * 0.45; }
     }
     if (still) draw();
@@ -293,7 +303,7 @@ export function mountPool(root) {
     const sq = Math.max(-0.06, Math.min(0.06, s.sq));
     const sx = 1 + (s.sqAxis === 0 ? sq : -sq * 0.6), sy = 1 + (s.sqAxis === 1 ? sq : -sq * 0.6);
     const h = s.size * RATIO;
-    hero.style.transform = `translate(${s.x - s.size * FOOT_X}px, ${s.y - h * FOOT_Y + bob}px) rotate(${s.lean + Math.sin(t * 1.4) * 1.2}deg) scale(${sx}, ${sy})`;
+    hero.style.transform = STILL_HERO ? `translate(${s.x - s.size * FOOT_X}px, ${s.y - h * FOOT_Y}px)` : `translate(${s.x - s.size * FOOT_X}px, ${s.y - h * FOOT_Y + bob}px) rotate(${s.lean + Math.sin(t * 1.4) * 1.2}deg) scale(${sx}, ${sy})`;
   }
 
   let obsAt = 0;
@@ -351,6 +361,7 @@ export function mountPool(root) {
   // Le traîner, ou garder le doigt sur le plancher pour qu'il glisse vers toi.
   const pt = (e) => { const r = root.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   function down(e) {
+    if (STILL_HERO) return; // il ne s'attrape plus
     if (e.target.closest('button, a, .auth-sheet, .pool-ui')) return;
     if (hero.style.display === 'none') return; // caché (téléphone couché) : rien à attraper
     const [x, y] = pt(e);
@@ -403,8 +414,9 @@ export function mountPool(root) {
   let settle = 0;
   return {
     // (Les boutons du bas entrent en glissant : on remesure quand ils sont à leur place.)
-    start() { requestAnimationFrame(resize); clearTimeout(settle); settle = setTimeout(() => { if (!s.touched) resize(); }, 1600); if (!still && !raf) { last = 0; raf = requestAnimationFrame(step); } else requestAnimationFrame(() => { resize(); draw(); }); },
-    stop() { cancelAnimationFrame(raf); raf = 0; clearTimeout(settle); },
+    start() { idle.play(); requestAnimationFrame(resize); clearTimeout(settle); settle = setTimeout(() => { if (!s.touched) resize(); }, 1600); if (!still && !raf) { last = 0; raf = requestAnimationFrame(step); } else requestAnimationFrame(() => { resize(); draw(); }); },
+    relayout() { resize(); }, // mesurer tout de suite (avant que le titre se mette à glisser)
+    stop() { idle.pause(); cancelAnimationFrame(raf); raf = 0; clearTimeout(settle); },
     cheer() {
       for (let k = 0; k < 4; k++) setTimeout(() => ripples.push({ x: s.x + (Math.random() - 0.5) * 30, y: s.y + (Math.random() - 0.5) * 10, age: 0, str: 1 - k * 0.15, seed: Math.random() * 6.28 }), 380 + k * 90);
     },

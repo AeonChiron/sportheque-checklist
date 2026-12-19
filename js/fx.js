@@ -379,6 +379,31 @@ const SOUNDS = {
     bell(PENTA[15], t + 0.85, { gain: 0.05, dur: 2.6, ratio: 3.5, index: 1.2, verb: 0.85 });
     song.step = 0;
   },
+  // Le grand bouton de l'accueil (propriétaire, 19 déc.) : un souffle doux, pas du vent, qui « aspire »
+  // vers l'appli, une basse chaude qui glisse vers le bas, puis l'accord de Mi qui se pose. Rien d'aigu (< 3 kHz).
+  pull(t) {
+    const c = A(), nb = noiseBuf(c);
+    [[-0.45, 0], [0.45, 0.04]].forEach(([pan, d]) => {
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
+      bp.frequency.setValueAtTime(240, t + d);
+      bp.frequency.exponentialRampToValueAtTime(950, t + d + 0.42);
+      bp.frequency.exponentialRampToValueAtTime(420, t + d + 0.9);
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+      const g = voice(t + d, { pan, verb: 0.45 });
+      g.gain.setValueAtTime(0.0001, t + d);
+      g.gain.linearRampToValueAtTime(0.085, t + d + 0.38);
+      g.gain.setTargetAtTime(0.0001, t + d + 0.46, 0.16);
+      noiseSrc(c, nb, t + d, 1.1).connect(bp).connect(lp).connect(g);
+    });
+    const low = voice(t, { verb: 0.25 });
+    low.gain.setValueAtTime(0.0001, t);
+    low.gain.linearRampToValueAtTime(0.07, t + 0.3);
+    low.gain.setTargetAtTime(0.0001, t + 0.5, 0.2);
+    const o = c.createOscillator();
+    o.frequency.setValueAtTime(165, t); o.frequency.exponentialRampToValueAtTime(82.4, t + 0.7);
+    o.connect(low); o.start(t); o.stop(t + 1.6);
+    [329.63, 415.3, 493.88, 622.25].forEach((f, i) => epiano(f, t + 0.5 + i * 0.05, { gain: 0.06, dur: 2.2, pan: -0.3 + i * 0.2, verb: 0.65 }));
+  },
   // Propriétaire : à « Fin du quart », une foule qui crie « yay ! » et applaudit, par-dessus l'accord.
   cheer(t) {
     const c = A();

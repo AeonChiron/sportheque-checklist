@@ -22,6 +22,7 @@ import { puzzleHTML } from './puzzle.js';
 import { spring, boing, flip, bubbles, mountCaustics, flipbookPunch, paperPlane, mountPrint } from './motion.js';
 import { publishShift, flushQueue, loadWeek, loadRecent, keepReport, deleteShift } from './board.js';
 import { key as shiftKey } from './board-shape.js';
+import { introDue, playIntro } from './intro.js';
 
 const KEY = 'gym-shift-v2';
 const PREFS = 'gym-shift-prefs';
@@ -150,6 +151,13 @@ function show(id) {
   paintShiftPill();
   const target = document.getElementById(id);
   if (id === 'auth') pool().start(); else poolCtl?.stop();
+  // L'intro : la vidéo du lapin au gym, la première fois qu'on arrive sur la page d'accueil (pas par un lien).
+  if (id === 'auth' && !location.hash && introDue() && !reducedMotion()) {
+    const auth = $('#auth');
+    document.documentElement.classList.remove('intro'); // l'entrée lente du plancher cède la place à la vidéo (elle revient aux visites suivantes)
+    auth.classList.add('pre'); // le titre et les boutons attendent la fin de la vidéo
+    playIntro().then(() => arriveFront(auth));
+  }
   document.documentElement.classList.toggle('on-floor', id === 'auth'); // la page du plancher ne défile pas
   if (id !== 'auth') document.documentElement.classList.remove('boot-floor', 'intro'); // l'entrée lente : seulement la première fois
   if (id === 'auth') requestAnimationFrame(() => { window.scrollTo(0, 0); fitGymName(); });
@@ -4346,12 +4354,15 @@ $('#poolStart').addEventListener('click', (e) => {
     dropStaleShift();
     openHub(); // propriétaire : le grand bouton ouvre le tableau de bord, tout est là
   };
+  sfx('pull'); // propriétaire (19 déc.) : un souffle doux qui « aspire » dans l'appli
   if (reducedMotion()) { go(); return; }
-  // Le bouton s'allume (un éclair fait le tour), puis on entre.
+  // Le bouton s'allume, le plancher s'approche (on « entre » dans l'appli), puis on y est.
   btn.classList.add('lifting');
-  clank('plate'); buzz('plate');
-  setTimeout(() => { clank('lift'); pool().cheer(); }, 200);
-  setTimeout(() => { go(); btn.classList.remove('lifting'); }, 560);
+  buzz('plate');
+  const auth = $('#auth');
+  if (session.user) auth.classList.add('pulling');
+  setTimeout(() => { pool().cheer(); }, 200);
+  setTimeout(() => { go(); btn.classList.remove('lifting'); setTimeout(() => auth.classList.remove('pulling'), 60); }, 620);
 });
 // La bande « prochain quart » fait partie de la carte : un seul bouton, une seule action.
 $('#poolNext').addEventListener('click', () => {});
@@ -4699,6 +4710,20 @@ function autoStart() {
 }
 
 // « Accueil » : retour à la page du plancher, toujours à portée de pouce.
+// Après l'intro : « Sporthèque » tombe, grand, au milieu de l'écran, puis glisse à sa place en haut
+// pendant que les boutons montent (propriétaire, 19 déc. : « ça zoome sur Sporthèque, puis le site »).
+function arriveFront(auth) {
+  const head = auth.querySelector('.pool-head');
+  const r = head.getBoundingClientRect();
+  head.style.setProperty('--dy', `${Math.round(innerHeight * 0.44 - (r.top + r.height / 2))}px`);
+  const room = Math.min(innerWidth * 0.92, (head.parentElement?.clientWidth || innerWidth) * 0.96); // la colonne coupe ce qui dépasse
+  head.style.setProperty('--zs', String(Math.max(1, Math.min(1.45, room / Math.max(1, r.width))).toFixed(3)));
+  auth.classList.remove('pre');
+  pool().relayout(); // la place du lapin, mesurée avec la page à sa vraie place
+  void auth.offsetWidth; // relance les animations (les lettres qui tombent)
+  auth.classList.add('arrive');
+  setTimeout(() => { auth.classList.remove('arrive'); pool().start(); }, 2600);
+}
 function goFront() {
   paintStatic(); // (l'adresse de l'accueil, sans #, est posée par show : un rafraîchissement reste sur l'accueil)
   authSheet(false);
