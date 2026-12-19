@@ -2440,7 +2440,7 @@ function openFlag({ where = '', urgentFirst = false, after = null } = {}) {
 }
 
 // Où en est le signalement : envoyé aux superviseurs? courriel parti?
-const sending = new WeakSet();
+const sending = new Set(); // un Set (pas WeakSet) : la fin du quart garde les photos de ceux en train de partir
 const flagNeedsWork = (fl) => (accounts() && !fl.id) || (fl.urgent && !fl.emailed && session.mode !== 'demo' && !FICTIVE);
 function flagMailLine(fl, i) {
   const sup = alertNames();
@@ -2487,6 +2487,18 @@ async function submitProblem(fl, s = state) {
   }
 }
 const retryLoose = () => readLoose().forEach(({ fl, ctx }) => submitProblem(fl, ctx));
+// Audit (19 déc.) : à la fin du quart, un signalement pas encore parti (pas de réseau) ne se perd plus :
+// il passe dans la file des signalements « hors quart » (renvoyée toute seule), avec ses photos.
+// Ceux en train de partir s'y rangent eux-mêmes à la fin de l'envoi (s.loose).
+function parkFlags(s) {
+  if (!s) return;
+  s.loose = true;
+  const waiting = (s.flags || []).filter((fl) => flagNeedsWork(fl) && !sending.has(fl));
+  if (!waiting.length) return;
+  const ctx = { name: s.name, date: s.date, shift: s.shift, loose: true };
+  write(LOOSE, [...readLoose().filter((x) => !waiting.some((w) => w.at === x.fl.at)), ...waiting.map((fl) => ({ fl, ctx }))]);
+}
+const keptPhotos = () => [...readLoose().flatMap((x) => x.fl.photos || []), ...[...sending].flatMap((fl) => fl.photos || [])];
 async function undoFlag(fl, s = state) {
   const ok = await undoProblem(fl.id);
   if (!ok) { toast(t('undoTooLate'), 'muted'); return; }
@@ -2676,7 +2688,7 @@ function openSettings() {
     const reset = root.querySelector('#mReset');
     if (reset) reset.onclick = () => {
       if (!reset.dataset.armed) { reset.dataset.armed = '1'; reset.textContent = t('abandonSure'); return; }
-      state = null; save(); clearPhotos(); closeSheet(); openHub();
+      parkFlags(state); state = null; save(); clearPhotos(keptPhotos()); closeSheet(); openHub();
     };
   });
 }
@@ -2855,18 +2867,23 @@ async function saveShift() {
   if (prefs.simShift || prefs.simNew) { toast(t('simulationLocal')); return; }
   clearTimeout(draftTimer); // plus de brouillon : le quart final le remplace
   const btn = $('#sendBtn');
+  const label = btn.textContent;
   btn.disabled = true;
   btn.textContent = t('saving');
   const { name } = state;
   const summary = boardSummary();
   const where = await publishShift(summary);
+  // Audit (19 déc.) : le serveur a refusé ce quart (trop tard pour le modifier, ou invalide) : on le garde
+  // ouvert sur le téléphone et on le dit, au lieu d'afficher « Enregistré ».
+  if (where === 'refused') { btn.disabled = false; btn.textContent = label; toast(t('savedRefused'), 'bad'); sfx('error'); return; }
   sfx('save');
   const prevSave = editableShift();
   const keepAt = prevSave && prevSave.date === state.date && prevSave.shift === state.shift ? prevSave.savedAt : '';
   write(LAST_SHIFT, { ...state, savedAt: keepAt || new Date().toISOString() }); // 36 h après le premier envoi
+  parkFlags(state);
   state = null;
   save();
-  clearPhotos();
+  clearPhotos(keptPhotos());
   hist.loaded = false; // l'historique se recharge avec ce quart
   hist.weekLoaded = '';
   $('#sentText').textContent = t(where === 'queued' ? 'savedQueued' : 'savedText', name);
@@ -7606,7 +7623,7 @@ route();
 if (isRealAdmin() && prefs.simNew && !prefs.simNew.tourDone && !prefs.simShift) setTimeout(startTour, 450);
 
 // Un quart ou un signalement enregistré sans réseau part tout seul dès que le réseau revient.
-flushQueue().then(() => restoreDraft());
+flushQueue().then((r) => { if (r?.refused) toast(t('queueRefused'), 'bad'); restoreDraft(); });
 if (session.user) refreshAlerts().then(retryLoose);
 window.addEventListener('online', () => {
   retryLoose();

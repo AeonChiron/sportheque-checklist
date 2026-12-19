@@ -13,6 +13,7 @@ export const UPDATES = [
         'Pour l’instant, on crée son compte sans code (employé ou superviseur).',
         '**La méthode** s’ouvre sans compte : le lien se partage.',
         'Espacements vérifiés du petit téléphone au grand écran.',
+        'Plus fiable : deux quarts envoyés en même temps restent les deux; un vieux brouillon n’efface plus un quart fini; un signalement pas encore parti (et ses photos) ne se perd plus à la fin du quart; « Enregistré » seulement quand le serveur a accepté.',
       ],
     },
     en: {
@@ -23,6 +24,7 @@ export const UPDATES = [
         'For now, you sign up with no code (employee or supervisor).',
         '**The method** opens without an account: the link can be shared.',
         'Spacing checked from the small phone to the big screen.',
+        'More reliable: two shifts sent at the same time both stay; an old draft no longer wipes a finished shift; a report not sent yet (and its photos) is no longer lost at the end of the shift; “Saved” only when the server accepted it.',
       ],
     },
   },

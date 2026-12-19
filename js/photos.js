@@ -57,9 +57,19 @@ export async function deletePhoto(id) {
   try { await tx('readwrite', (s) => s?.delete(id)); } catch { /* ignore */ }
 }
 
-export async function clearPhotos() {
-  memory.clear();
-  try { await tx('readwrite', (s) => s?.clear()); } catch { /* ignore */ }
+// keep : les photos d'un signalement pas encore parti restent (audit 19 déc.).
+export async function clearPhotos(keep = []) {
+  const k = new Set(keep);
+  if (!k.size) {
+    memory.clear();
+    try { await tx('readwrite', (s) => s?.clear()); } catch { /* ignore */ }
+    return;
+  }
+  for (const id of [...memory.keys()]) if (!k.has(id)) memory.delete(id);
+  try {
+    const ids = (await tx('readonly', (s) => s?.getAllKeys())) || [];
+    await Promise.all(ids.filter((id) => !k.has(id)).map((id) => tx('readwrite', (s) => s?.delete(id))));
+  } catch { /* ignore */ }
 }
 
 // Réduit la photo (les photos d'iPhone font souvent 3 à 5 Mo).

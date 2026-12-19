@@ -135,6 +135,18 @@ function generate(today) {
   let swapDay = ''; for (let i = 2; i < 9 && !swapDay; i++) if (felix?.schedule?.[dow(addDays(today, i))]) swapDay = addDays(today, i);
   const fs = swapDay && felix.schedule[dow(swapDay)];
   const swaps = fs ? [{ id: 'fs1', date: swapDay, start: fs.start, end: fs.end, from: felix.email, fromName: 'Félix', to: '*', toName: '', status: 'open', passed: [], at: ago(0, '09:00') }] : [];
+  // Audit (19 déc.) : certains jours, le hasard ne laissait aucun problème ouvert : l'exercice « Régler un
+  // problème » du superviseur devenait impossible. On en garde toujours au moins 2 à régler.
+  if (!problems.length) {
+    const [category, location, text] = PROBLEMS[0];
+    const who = FICTIVE_PEOPLE.find((x) => x.role !== 'boss') || FICTIVE_PEOPLE[0];
+    const at = atISO(addDays(today, -1), '14:10');
+    problems.push({ id: `${new Date(at).getTime().toString(36).padStart(9, '0')}fx`, category, location, text, urgent: false, at, by: who.name, byEmail: who.email, photos: 0, status: 'open', resolvedBy: '', resolvedAt: '' });
+  }
+  for (const pr of problems.slice().reverse()) {
+    if (problems.filter((x) => x.status !== 'resolved').length >= 2) break;
+    Object.assign(pr, { status: 'open', resolvedBy: '', resolvedAt: '' });
+  }
   return { swaps, today, users: Object.fromEntries(FICTIVE_PEOPLE.map((p) => [p.email, { ...p }])), board, problems: problems.reverse(), tasks, overrides, repeat, ideas, notes, former: [] };
 }
 

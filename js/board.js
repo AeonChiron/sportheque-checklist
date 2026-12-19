@@ -31,18 +31,26 @@ function keepLocal(shift, code) {
 
 const post = (shift) => request('board', { method: 'POST', body: shift });
 // 404/405 : pas de serveur ici; 400/409 : refusé (invalide, ou modifié après minuit) — rien à renvoyer.
-const absent = (err) => [400, 404, 405, 409].includes(err?.status);
+const absent = (err) => [400, 403, 404, 405, 409].includes(err?.status); // 403 : jamais accepté (pas son nom) — inutile de le renvoyer sans fin
 
 // Renvoie les quarts restés en file (appelé au démarrage et au retour du réseau).
-export async function flushQueue() {
-  if (!shared() || !session.token) return;
-  const queue = readJSON(QUEUE, []);
-  if (!queue.length) return;
-  const left = [];
-  for (const shift of queue) {
-    try { await post(shift); } catch (err) { if (!absent(err)) left.push(shift); }
-  }
-  writeJSON(QUEUE, left);
+// Audit (19 déc.) : un seul envoi de la file à la fois, et on ne retire que ce qui est vraiment parti :
+// un quart ajouté pendant l'envoi reste dans la file (avant, il était effacé).
+// Réponse : { refused } = les quarts finis que le serveur a refusés (trop tard, invalides).
+const same = (a, b) => a.date === b.date && a.shift === b.shift && a.name === b.name;
+const dropFromQueue = (shift) => writeJSON(QUEUE, readJSON(QUEUE, []).filter((x) => JSON.stringify(x) !== JSON.stringify(shift)));
+let flushing = null;
+export function flushQueue() {
+  if (!shared() || !session.token) return Promise.resolve({ refused: 0 });
+  if (!flushing) flushing = (async () => {
+    let refused = 0;
+    for (const shift of readJSON(QUEUE, [])) {
+      try { await post(shift); dropFromQueue(shift); }
+      catch (err) { if (absent(err)) { dropFromQueue(shift); if (!shift.open && [400, 403, 409].includes(err.status)) refused++; } }
+    }
+    return { refused };
+  })().finally(() => { flushing = null; });
+  return flushing;
 }
 
 // Enregistre un quart. Réponse : 'shared' (dans l'historique de tous),
@@ -56,10 +64,14 @@ export async function publishShift(raw, code = '') {
   if (!shared()) return 'local';
   try {
     await post(shift);
+    // Parti : un vieux brouillon du même quart resté en file ne doit plus repartir après lui.
+    writeJSON(QUEUE, readJSON(QUEUE, []).filter((x) => !same(x, shift)));
     return 'shared';
   } catch (err) {
+    // Audit (19 déc.) : le serveur a dit non (400 invalide, 409 trop tard) : on ne dit plus « Enregistré ».
+    if ([400, 403, 409].includes(err?.status)) return 'refused';
     if (absent(err)) return 'local';
-    writeJSON(QUEUE, [...readJSON(QUEUE, []).filter((s) => !(s.date === shift.date && s.shift === shift.shift && s.name === shift.name)), shift]);
+    writeJSON(QUEUE, [...readJSON(QUEUE, []).filter((x) => !same(x, shift)), shift]);
     return 'queued';
   }
 }

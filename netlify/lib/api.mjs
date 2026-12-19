@@ -96,6 +96,21 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
   const users = () => getStore('users');
   const sessions = () => getStore('sessions');
   const board = () => getStore('board');
+  // Audit (19 déc.) : chaque quart a sa propre case « date/qui-quart ». Avant, tous les quarts d'un jour
+  // étaient une seule liste relue puis réécrite : deux envois en même temps, et l'un effaçait l'autre.
+  // Les vieilles listes « date » se lisent encore; une case du même quart passe devant (et l'efface : deleted).
+  const whoOf = (x) => (x?.byEmail ? String(x.byEmail) : `name:${String(x?.name || '').trim().toLowerCase()}`);
+  const slotOf = (x) => `${x.date}/${sha(whoOf(x)).slice(0, 16)}-${Number(x.shift)}`;
+  const sameSlot = (a, b) => whoOf(a) === whoOf(b) && Number(a.shift) === Number(b.shift);
+  async function readDay(d) {
+    const store = board();
+    const [legacy, { blobs }] = await Promise.all([store.get(d, { type: 'json' }), store.list({ prefix: `${d}/` })]);
+    const slots = (await Promise.all(blobs.map((b) => store.get(b.key, { type: 'json' })))).filter(Boolean);
+    const old = (legacy || []).filter((x) => !slots.some((y) => sameSlot(x, y)));
+    return [...old, ...slots.filter((x) => !x.deleted)];
+  }
+  const writeShift = (x) => board().setJSON(slotOf(x), x);
+  const removeShift = (x) => board().setJSON(slotOf(x), { deleted: true, date: x.date, shift: x.shift, byEmail: x.byEmail || '', name: x.name || '' });
   const problems = () => getStore('problems');
   const photos = () => getStore('problem-photos');
   const settings = () => getStore('settings');
@@ -364,11 +379,11 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
         // Les jours les plus récents d'abord, jusqu'à avoir assez de quarts (tout l'historique au besoin).
         const want = Math.min(Math.max(Number(params.get('recent')) || 40, 1), 1000);
         const { blobs } = await store.list();
-        const dates = blobs.map((x) => x.key).filter((k) => DATE.test(k)).sort().reverse().slice(0, 1500);
+        const dates = [...new Set(blobs.map((x) => x.key.slice(0, 10)).filter((k) => DATE.test(k)))].sort().reverse().slice(0, 1500);
         const days = {};
         let n = 0;
         for (const d of dates) {
-          days[d] = shown(await store.get(d, { type: 'json' }));
+          days[d] = shown(await readDay(d));
           n += days[d].length;
           if (n >= want) break;
         }
@@ -376,7 +391,7 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
       }
       const dates = parseDates(params.get('dates'));
       if (!dates.length) return json({ error: 'dates' }, 400);
-      const lists = await Promise.all(dates.map((d) => store.get(d, { type: 'json' })));
+      const lists = await Promise.all(dates.map((d) => readDay(d)));
       return json({ days: Object.fromEntries(dates.map((d, i) => [d, shown(lists[i])])) });
     }
     const raw = await body(req);
@@ -385,14 +400,14 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
     // Effacer un quart : l'admin, n'importe lequel; chaque personne, le sien pendant 12 h (propriétaire).
     if (raw?.action === 'delete') {
       if (!DATE.test(String(raw.date || '')) || ![1, 2].includes(Number(raw.shift))) return json({ error: 'invalid' }, 400);
-      const list = (await store.get(raw.date, { type: 'json' })) || [];
+      const list = await readDay(raw.date);
       const s = target(list, raw);
       if (!s) return json({ error: 'missing' }, 404);
       if (!admin) {
         if (!mine(s)) return json({ error: 'admin' }, 403);
         if (!s.open && !fresh(s)) return json({ error: 'locked' }, 409);
       }
-      await store.setJSON(raw.date, list.filter((x) => x !== s));
+      await removeShift(s);
       return json({ ok: true });
     }
     // L'admin corrige les tâches d'un quart déjà enregistré (ex. oublié de cocher), n'importe quel jour.
@@ -400,7 +415,7 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
     // chaque personne, son propre quart pendant 36 h après le premier envoi (propriétaire).
     if (raw?.action === 'edit') {
       if (!DATE.test(String(raw.date || '')) || ![1, 2].includes(Number(raw.shift)) || !Array.isArray(raw.items)) return json({ error: 'invalid' }, 400);
-      const list = (await store.get(raw.date, { type: 'json' })) || [];
+      const list = await readDay(raw.date);
       const s = target(list, raw);
       if (!s) return json({ error: 'missing' }, 404);
       const own = mine(s);
@@ -422,7 +437,7 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
       if (Number.isFinite(s.total) && Number.isFinite(s.done)) s.done = Math.max(0, Math.min(s.total, s.done + delta));
       else { s.done = s.items.filter((i) => i.status === 'done').length; s.total = s.items.length; }
       if (!own) { s.editedBy = me.name || ''; s.editedAt = new Date().toISOString(); } // sa propre correction : pas d'étiquette
-      await store.setJSON(raw.date, list);
+      await writeShift(s); // seulement ce quart : on ne réécrit plus la journée
       const { byEmail, ...pub } = s;
       return json({ ok: true, shift: { ...pub, uid: byEmail ? uidOf(byEmail) : '', mine: own } });
     }
@@ -430,12 +445,12 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
     if (raw?.action === 'custom') {
       if (!['boss', 'admin'].includes(me?.role)) return json({ error: 'boss' }, 403);
       if (!DATE.test(String(raw.date || '')) || ![1, 2].includes(Number(raw.shift)) || !['approved', 'rejected'].includes(raw.status)) return json({ error: 'invalid' }, 400);
-      const list = (await store.get(raw.date, { type: 'json' })) || [];
+      const list = await readDay(raw.date);
       const s = target(list, raw);
       if (!s?.custom?.length) return json({ error: 'missing' }, 404);
       s.customStatus = raw.status;
       s.customBy = me.name || '';
-      await store.setJSON(raw.date, list);
+      await writeShift(s);
       return json({ ok: true });
     }
     const shift = sanitizeShift(raw);
@@ -443,12 +458,15 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
     // On n'envoie que SON quart (propriétaire) : le nom vient du compte. L'admin peut tester sous un
     // autre nom (simulation), mais ce quart reste alors un fantôme.
     if (!admin && !sameName(shift)) return json({ error: 'name' }, 403);
-    const list = (await store.get(shift.date, { type: 'json' })) || [];
+    const list = await readDay(shift.date);
     const old = list.find((x) => x.shift === shift.shift && (x.byEmail ? x.byEmail === me.email : sameName(x, shift.name)));
     const today = localDay(new Date());
     // Un quart envoyé se modifie pendant 12 h après son premier envoi (heure du serveur, pas celle du
     // téléphone). Un quart encore « en cours » se continue toujours.
     if (old && !old.open && !admin && !fresh(old)) return json({ error: 'locked' }, 409);
+    // Audit (19 déc.) : un vieux brouillon (« en cours », resté hors ligne) n'écrase jamais un quart déjà
+    // envoyé : on garde le quart fini et on répond « ok » pour que le téléphone le retire de sa file.
+    if (old && !old.open && shift.open) return json({ ok: true, kept: 'final' });
     const savedAt = shift.open ? '' : old && !old.open && old.savedAt ? old.savedAt : new Date().toISOString();
     // La validation vient du superviseur, jamais du téléphone : elle reste tant que les
     // activités ne changent pas; une activité changée redevient « à valider ».
@@ -456,9 +474,9 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
     shift.customStatus = shift.custom.length ? (sameCustom && old.customStatus) || 'pending' : '';
     shift.customBy = shift.custom.length && sameCustom ? old.customBy || '' : '';
     const ghost = admin && (!me.workMode || !sameName(shift));
-    const rest = list.filter((x) => x !== old);
     const { uid, mine: _m, ...clean } = shift;
-    await store.setJSON(shift.date, [...rest, { ...clean, byEmail: me.email, savedOn: today, savedAt, ghost }].slice(-20));
+    if (old && !old.byEmail) await removeShift(old); // un très vieux quart (nom seulement) : la nouvelle case le remplace
+    await writeShift({ ...clean, byEmail: me.email, savedOn: today, savedAt, ghost });
     return json({ ok: true });
   }
 
@@ -489,7 +507,7 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
         const p = await problems().get(b.id, { type: 'json' });
         if (!p) return json({ error: 'missing' }, 404);
         const resolved = b.status === 'resolved';
-        const next = { ...p, status: resolved ? 'resolved' : 'open', resolvedBy: resolved ? me.name : '', resolvedAt: resolved ? new Date().toISOString() : '' };
+        const next = { ...p, status: resolved ? 'resolved' : 'open', resolvedBy: resolved ? me.name : '', resolvedAt: resolved ? clock().toISOString() : '' };
         await problems().setJSON(b.id, next);
         return json({ problem: next });
       }
@@ -609,8 +627,10 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
       const [h, m] = slot.start.split(':').map(Number);
       const until = h * 60 + m - nowMin;
       if (until < 1 || until > 12) continue;
-      await pushes().setJSON(key, { ...rec, reminded: day });
-      sent += await sendTo(key, (T) => ({ ...T.remind(slot.start), tag: `r-${day}`, url: './' }), 'remind', now);
+      // Audit (19 déc.) : « rappelé » seulement si le rappel est vraiment parti; sinon on réessaie au prochain passage (5 min).
+      const n = await sendTo(key, (T) => ({ ...T.remind(slot.start), tag: `r-${day}`, url: './' }), 'remind', now);
+      if (n > 0) { const fresh = (await pushes().get(key, { type: 'json' })) || rec; await pushes().setJSON(key, { ...fresh, reminded: day }); }
+      sent += n;
     }
     return sent + await weeklyDue(now) + await monthlyDue(now) + await noSchedDue(now);
   }
@@ -632,7 +652,7 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
     if (!leads.length) return 0;
     let done = 0, total = 0;
     for (const d of datesIn(first, last, 31)) {
-      for (const sh of (await board().get(d, { type: 'json' })) || []) if (!sh.open && !sh.ghost) { const c = shiftCount(sh); done += c.done; total += c.total; }
+      for (const sh of await readDay(d)) if (!sh.open && !sh.ghost) { const c = shiftCount(sh); done += c.done; total += c.total; }
     }
     const pct = total ? Math.round((100 * done) / total) : null;
     const { blobs: pb } = await problems().list();
@@ -683,7 +703,7 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
     let done = 0, total = 0;
     for (let i = 0; i < 7; i++) {
       const d = localDay(now.getTime() - i * 864e5);
-      for (const s of (await board().get(d, { type: 'json' })) || []) if (!s.open && !s.ghost) { const c = shiftCount(s); done += c.done; total += c.total; }
+      for (const s of await readDay(d)) if (!s.open && !s.ghost) { const c = shiftCount(s); done += c.done; total += c.total; }
     }
     const pct = total ? Math.round((100 * done) / total) : null;
     const { blobs: pb } = await problems().list();
@@ -1109,17 +1129,17 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
   // ---------- Fournitures (propriétaire, 19 déc.) : « Il manque… » ----------
   // N'importe qui dit ce qui manque (sans nom : jamais qui l'a dit); un superviseur coche « Acheté ».
   async function suppliesApi(req, me) {
+    // Une case par fourniture (audit 19 déc.) : deux personnes qui touchent en même temps ne s'effacent plus.
     const store = getStore('supplies');
-    const low = (await store.get('low', { type: 'json' })) || {};
-    if (req.method === 'GET') return json({ low });
+    const readLow = async () => Object.fromEntries((await Promise.all(SUPPLIES.map(async (k) => [k, await store.get(`low/${k}`, { type: 'json' })]))).filter(([, v]) => v));
+    if (req.method === 'GET') return json({ low: await readLow() });
     const b = await body(req, 5_000);
     const key = String(b.key || '');
     if (!SUPPLIES.includes(key)) return json({ error: 'invalid' }, 400);
-    if (b.action === 'low') { if (!low[key]) low[key] = { at: new Date().toISOString(), n: 1 }; else low[key].n = Math.min(99, (low[key].n || 1) + 1); }
-    else if (b.action === 'bought') { if (!lead(me)) return json({ error: 'boss' }, 403); delete low[key]; }
+    if (b.action === 'low') { const was = await store.get(`low/${key}`, { type: 'json' }); await store.setJSON(`low/${key}`, was ? { ...was, n: Math.min(99, (was.n || 1) + 1) } : { at: new Date().toISOString(), n: 1 }); }
+    else if (b.action === 'bought') { if (!lead(me)) return json({ error: 'boss' }, 403); await store.delete(`low/${key}`); }
     else return json({ error: 'action' }, 400);
-    await store.setJSON('low', low);
-    return json({ low });
+    return json({ low: await readLow() });
   }
 
   // ---------- Avis de l'admin sur les mises à jour (lus par Claude pour la suite) ----------
@@ -1171,7 +1191,7 @@ export function memoryStores() {
       async setJSON(key, value) { m.set(key, JSON.stringify(value)); },
       async set(key, data) { m.set(key, data.buffer ? data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) : data); },
       async delete(key) { m.delete(key); },
-      async list() { return { blobs: [...m.keys()].map((key) => ({ key })) }; },
+      async list({ prefix = '' } = {}) { return { blobs: [...m.keys()].filter((key) => key.startsWith(prefix)).map((key) => ({ key })) }; },
     };
   };
 }

@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import { createApi, memoryStores } from '../netlify/lib/api.mjs';
 
 const api = createApi({ getStore: memoryStores(), env: () => ({ TEAM_CODE: 'Equipe', BOSS_CODE: 'Patron' }) });
+
+// Audit (19 déc.) : un quart = une case « date/qui-quart »; les vieilles listes « date » se lisent encore.
+const dayKeys = async (stores, d) => (await stores('board').list({ prefix: `${d}/` })).blobs.map((b) => b.key);
+async function putDay(stores, d, list) { for (const k of await dayKeys(stores, d)) await stores('board').delete(k); await stores('board').setJSON(d, list); }
+async function getDay(stores, d) {
+  const legacy = (await stores('board').get(d, { type: 'json' })) || [];
+  const slots = (await Promise.all((await dayKeys(stores, d)).map((k) => stores('board').get(k, { type: 'json' })))).filter(Boolean);
+  const who = (x) => `${x.byEmail || `name:${String(x.name || '').trim().toLowerCase()}`}|${Number(x.shift)}`;
+  return [...legacy.filter((x) => !slots.some((y) => who(y) === who(x))), ...slots.filter((x) => !x.deleted)];
+}
 const call = async (path, { method = 'GET', body, token } = {}) => {
   const res = await api(new Request(`http://x/api/${path}`, {
     method,
@@ -98,14 +108,14 @@ test('Un quart se modifie le jour même seulement; photos effacées après 90 jo
   const shift = { date: '2026-10-20', shift: 1, name: 'Léa', items: [], flags: [] };
   assert.equal((await go('board', { ...shift, submittedAt: new Date().toISOString() }, token)).status, 200);
   assert.equal((await go('board', { ...shift, submittedAt: new Date().toISOString() }, token)).status, 200); // même jour : OK
-  await stores('board').setJSON('2026-10-20', [{ ...shift, submittedAt: new Date(Date.now() - 2 * 864e5).toISOString() }]); // enregistré un autre jour
+  await putDay(stores, '2026-10-20', [{ ...shift, submittedAt: new Date(Date.now() - 2 * 864e5).toISOString() }]); // enregistré un autre jour
   assert.equal((await go('board', shift, token)).status, 409); // un autre jour : verrouillé
   // Un quart encore « en cours » (sauvegarde en chemin) se continue le lendemain.
-  await stores('board').setJSON('2026-10-20', [{ ...shift, open: true, submittedAt: new Date(Date.now() - 2 * 864e5).toISOString() }]);
+  await putDay(stores, '2026-10-20', [{ ...shift, open: true, submittedAt: new Date(Date.now() - 2 * 864e5).toISOString() }]);
   assert.equal((await go('board', { ...shift, open: true }, token)).status, 200);
-  assert.equal((await stores('board').get('2026-10-20', { type: 'json' }))[0].open, true);
+  assert.equal((await getDay(stores, '2026-10-20'))[0].open, true);
   assert.equal((await go('board', shift, token)).status, 200); // la « Fin du quart » passe et ferme le quart
-  assert.equal((await stores('board').get('2026-10-20', { type: 'json' }))[0].open, false);
+  assert.equal((await getDay(stores, '2026-10-20'))[0].open, false);
 
   const oldId = `${(Date.now() - 91 * 864e5).toString(36).padStart(9, '0')}abcde`;
   await stores('problems').setJSON(oldId, { id: oldId, category: 'machine', photos: 1 });
@@ -189,7 +199,7 @@ test('Activités personnalisées : à valider; seul un superviseur valide; un ch
   const boss = (await go('auth', { action: 'signup', name: 'Daniel', email: 'd@x.ca', password: 'secret1', role: 'boss', code: 'p' })).data.token;
   const custom = [{ id: 'cabc123', title: 'Studio Fit', start: '09:00', end: '10:30' }];
   const shift = { date: '2026-10-25', shift: 1, name: 'Chadi', items: [], flags: [], custom, customStatus: 'approved' };
-  const stored = async () => (await stores('board').get('2026-10-25', { type: 'json' }))[0];
+  const stored = async () => (await getDay(stores, '2026-10-25'))[0];
   assert.equal((await go('board', shift, emp)).status, 200);
   assert.equal((await stored()).customStatus, 'pending'); // le téléphone ne se valide pas lui-même
   const ok = { action: 'custom', date: '2026-10-25', shift: 1, name: 'chadi', status: 'approved' };
@@ -210,20 +220,20 @@ test('Historique : l’admin et les superviseurs corrigent n’importe quel quar
   const emp = (await go('auth', { action: 'signup', name: 'Léa', email: 'l@x.ca', password: 'secret1', code: 'e' })).data.token;
   const boss = (await go('auth', { action: 'signup', name: 'Daniel', email: 'd@x.ca', password: 'secret1', role: 'boss', code: 'p' })).data.token;
   const admin = (await go('auth', { action: 'signup', name: 'Seed', email: 's@x.ca', password: 'secret1', role: 'admin', code: 'z' })).data.token;
-  await stores('board').setJSON('2026-10-20', [{ date: '2026-10-20', shift: 1, name: 'Léa', done: 2, total: 3, items: [{ id: 'pointage', status: 'done' }, { id: 'a', status: 'done' }, { id: 'b', status: 'unchecked' }], flags: [], savedOn: '2026-10-20' }]);
+  await putDay(stores, '2026-10-20', [{ date: '2026-10-20', shift: 1, name: 'Léa', done: 2, total: 3, items: [{ id: 'pointage', status: 'done' }, { id: 'a', status: 'done' }, { id: 'b', status: 'unchecked' }], flags: [], savedOn: '2026-10-20' }]);
   const fix = { action: 'edit', date: '2026-10-20', shift: 1, name: 'léa', items: [{ id: 'a', status: 'done' }, { id: 'b', status: 'done' }] };
   assert.equal((await go('board', fix, emp)).status, 409); // son quart, mais pas de date d'envoi récente : verrouillé
   assert.equal((await go('board', fix, boss)).status, 200); // propriétaire : un superviseur corrige n'importe quel quart, sans limite
-  assert.equal((await stores('board').get('2026-10-20', { type: 'json' }))[0].editedBy, 'Daniel');
+  assert.equal((await getDay(stores, '2026-10-20'))[0].editedBy, 'Daniel');
   const r = await go('board', fix, admin);
   assert.equal(r.status, 200);
-  const s = (await stores('board').get('2026-10-20', { type: 'json' }))[0];
+  const s = (await getDay(stores, '2026-10-20'))[0];
   assert.equal(s.done, 3); // le pointage (absent de l'éditeur) reste
   assert.equal(s.editedBy, 'Seed');
   // Critique ronde 6 : une tâche « en plus » déjà faite ne gonfle ni le compte ni le total.
-  await stores('board').setJSON('2026-10-21', [{ date: '2026-10-21', shift: 1, name: 'Léa', done: 2, total: 4, items: [{ id: 'pointage', status: 'done' }, { id: 'a', status: 'done' }, { id: 'b', status: 'unchecked' }, { id: 'c', status: 'unchecked' }, { id: 'x1', status: 'done' }, { id: 'x2', status: 'done' }], flags: [], savedOn: '2026-10-21' }]);
+  await putDay(stores, '2026-10-21', [{ date: '2026-10-21', shift: 1, name: 'Léa', done: 2, total: 4, items: [{ id: 'pointage', status: 'done' }, { id: 'a', status: 'done' }, { id: 'b', status: 'unchecked' }, { id: 'c', status: 'unchecked' }, { id: 'x1', status: 'done' }, { id: 'x2', status: 'done' }], flags: [], savedOn: '2026-10-21' }]);
   await go('board', { action: 'edit', date: '2026-10-21', shift: 1, name: 'Léa', items: [{ id: 'c', status: 'done' }] }, boss);
-  const s2 = (await stores('board').get('2026-10-21', { type: 'json' }))[0];
+  const s2 = (await getDay(stores, '2026-10-21'))[0];
   assert.deepEqual([s2.done, s2.total], [3, 4]);
 });
 
@@ -234,10 +244,10 @@ test('Un quart enregistré se modifie pendant 12 h, puis il est verrouillé', as
   const tok = (await (await a(new Request('http://x/api/auth', { method: 'POST', body: JSON.stringify({ action: 'signup', name: 'Léa', email: 'l2@x.ca', password: 'secret1', code: 'e' }) }))).json()).token;
   const shift = { date: '2026-10-21', shift: 2, name: 'Léa', items: [], flags: [] };
   const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
-  await stores('board').setJSON('2026-10-21', [{ ...shift, savedAt: ago(10), savedOn: '2026-10-21' }]);
+  await putDay(stores, '2026-10-21', [{ ...shift, savedAt: ago(10), savedOn: '2026-10-21' }]);
   assert.equal(await go(shift, tok), 200); // 10 h : encore modifiable (même un autre jour)
-  assert.equal((await stores('board').get('2026-10-21', { type: 'json' }))[0].savedAt, (await stores('board').get('2026-10-21', { type: 'json' }))[0].savedAt); // le premier envoi reste la référence
-  await stores('board').setJSON('2026-10-21', [{ ...shift, savedAt: ago(13), savedOn: '2026-10-21' }]);
+  assert.equal((await getDay(stores, '2026-10-21'))[0].savedAt, (await getDay(stores, '2026-10-21'))[0].savedAt); // le premier envoi reste la référence
+  await putDay(stores, '2026-10-21', [{ ...shift, savedAt: ago(13), savedOn: '2026-10-21' }]);
   assert.equal(await go(shift, tok), 409); // 13 h : verrouillé
 });
 
@@ -256,7 +266,7 @@ test('Pas de surveillance : un quart en cours est caché aux autres, et l’heur
   const seen = (await go('board?recent=5', null, boss)).data.days['2026-10-22'];
   assert.equal(seen.length, 1);
   assert.equal(seen[0].items[0].doneAt, undefined);
-  assert.equal((await stores('board').get('2026-10-22', { type: 'json' }))[0].items[0].doneAt, undefined); // et rien n'est gardé
+  assert.equal((await getDay(stores, '2026-10-22'))[0].items[0].doneAt, undefined); // et rien n'est gardé
 });
 
 test('Vie privée (ronde 9) : les remarques d’un quart vont aux superviseurs seulement, pas aux collègues', async () => {
@@ -334,14 +344,14 @@ test('Chacun corrige les cases de son propre quart pendant 12 h (pas celui des a
   const noah = await tok('Noah', 'noah@x.ca');
   const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
   const shift = { date: '2026-10-21', shift: 2, name: 'Léa', items: [{ id: 'a', status: 'unchecked' }], done: 0, total: 1, flags: [] };
-  await stores('board').setJSON('2026-10-21', [{ ...shift, savedAt: ago(10) }]);
+  await putDay(stores, '2026-10-21', [{ ...shift, savedAt: ago(10) }]);
   const edit = { action: 'edit', date: '2026-10-21', shift: 2, name: 'Léa', items: [{ id: 'a', status: 'done' }] };
   assert.equal(await go(edit, noah), 403); // pas le quart de Noah
   assert.equal(await go(edit, lea), 200); // 10 h : Léa corrige
-  const s = (await stores('board').get('2026-10-21', { type: 'json' }))[0];
+  const s = (await getDay(stores, '2026-10-21'))[0];
   assert.equal(s.done, 1);
   assert.equal(s.editedBy, undefined); // sa propre correction n'est pas étiquetée
-  await stores('board').setJSON('2026-10-21', [{ ...shift, savedAt: ago(13) }]);
+  await putDay(stores, '2026-10-21', [{ ...shift, savedAt: ago(13) }]);
   assert.equal(await go(edit, lea), 409); // 13 h : verrouillé
 });
 
@@ -353,12 +363,12 @@ test('Chacun efface son propre quart pendant 12 h, pas celui des autres', async 
   const lea = await tok('Léa', 'lea@x.ca'), noah = await tok('Noah', 'noah@x.ca');
   const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
   const del = { action: 'delete', date: '2026-10-21', shift: 2, name: 'Léa' };
-  await stores('board').setJSON('2026-10-21', [{ date: '2026-10-21', shift: 2, name: 'Léa', items: [], flags: [], savedAt: ago(13) }]);
+  await putDay(stores, '2026-10-21', [{ date: '2026-10-21', shift: 2, name: 'Léa', items: [], flags: [], savedAt: ago(13) }]);
   assert.equal(await go(del, lea), 409);
   assert.equal(await go(del, noah), 403);
-  await stores('board').setJSON('2026-10-21', [{ date: '2026-10-21', shift: 2, name: 'Léa', items: [], flags: [], savedAt: ago(10) }]);
+  await putDay(stores, '2026-10-21', [{ date: '2026-10-21', shift: 2, name: 'Léa', items: [], flags: [], savedAt: ago(10) }]);
   assert.equal(await go(del, lea), 200);
-  assert.equal((await stores('board').get('2026-10-21', { type: 'json' })).length, 0);
+  assert.equal((await getDay(stores, '2026-10-21')).length, 0);
 });
 
 test('Admin : ses quarts et signalements sont des fantômes (invisibles pour les autres), et ses avis sont gardés', async () => {
@@ -866,4 +876,49 @@ test('Fournitures : n’importe qui dit ce qui manque (sans nom), seul un superv
   assert.equal((await post('supplies', { action: 'bought', key: 'brownpaper' }, emp)).status, 403);
   const done = await (await post('supplies', { action: 'bought', key: 'brownpaper' }, boss)).json();
   assert.deepEqual(done.low, {});
+});
+
+test('Audit : deux envois en même temps gardent les deux quarts; un vieux brouillon n’écrase pas un quart fini', async () => {
+  const stores = memoryStores();
+  const a = createApi({ getStore: stores, env: () => ({ TEAM_CODE: 'e', BOSS_CODE: 'p' }) });
+  const go = (path, body, token) => a(new Request(`http://x/api/${path}`, { method: body ? 'POST' : 'GET', headers: token ? { Authorization: `Bearer ${token}` } : {}, body: body ? JSON.stringify(body) : undefined }));
+  const lea = (await (await go('auth', { action: 'signup', name: 'Léa', email: 'l@x.ca', password: 'secret1', code: 'e' })).json()).token;
+  const noah = (await (await go('auth', { action: 'signup', name: 'Noah', email: 'n@x.ca', password: 'secret1', code: 'e' })).json()).token;
+  const boss = (await (await go('auth', { action: 'signup', name: 'Dan', email: 'd@x.ca', password: 'secret1', role: 'boss', code: 'p' })).json()).token;
+  const d = new Date().toISOString().slice(0, 10);
+  const mk = (name, extra = {}) => ({ date: d, shift: 1, name, items: [{ id: 'a', status: 'done' }], flags: [], submittedAt: new Date().toISOString(), ...extra });
+  // Les deux en même temps (avant : le dernier écrit effaçait l'autre).
+  const [r1, r2] = await Promise.all([go('board', mk('Léa'), lea), go('board', mk('Noah'), noah)]);
+  assert.equal(r1.status, 200); assert.equal(r2.status, 200);
+  const day = (await (await go(`board?dates=${d}`, null, boss)).json()).days[d];
+  assert.deepEqual(day.map((x) => x.name).sort(), ['Léa', 'Noah']);
+  // Un brouillon « en cours » resté hors ligne arrive après la fin du quart : le quart fini reste.
+  assert.equal((await go('board', mk('Léa', { open: true, items: [{ id: 'a', status: 'unchecked' }] }), lea)).status, 200);
+  const after = (await (await go(`board?dates=${d}`, null, boss)).json()).days[d].find((x) => x.name === 'Léa');
+  assert.equal(after.open, false);
+  assert.equal(after.items[0].status, 'done');
+  // L'historique récent trouve les jours rangés en cases.
+  const recent = (await (await go('board?recent=10', null, boss)).json()).days;
+  assert.equal(recent[d].length, 2);
+});
+
+test('Audit : effacer un quart d’une vieille liste du jour marche (il ne revient pas)', async () => {
+  const stores = memoryStores();
+  const a = createApi({ getStore: stores, env: () => ({ TEAM_CODE: 'e', BOSS_CODE: 'p' }) });
+  const go = (path, body, token) => a(new Request(`http://x/api/${path}`, { method: body ? 'POST' : 'GET', headers: token ? { Authorization: `Bearer ${token}` } : {}, body: body ? JSON.stringify(body) : undefined }));
+  const lea = (await (await go('auth', { action: 'signup', name: 'Léa', email: 'l@x.ca', password: 'secret1', code: 'e' })).json()).token;
+  const d = new Date().toISOString().slice(0, 10);
+  await stores('board').setJSON(d, [{ date: d, shift: 2, name: 'Léa', byEmail: 'l@x.ca', items: [], flags: [], savedAt: new Date().toISOString() }]);
+  assert.equal((await go('board', { action: 'delete', date: d, shift: 2, name: 'Léa' }, lea)).status, 200);
+  assert.equal((await getDay(stores, d)).length, 0);
+});
+
+test('Audit : deux fournitures signalées en même temps restent les deux', async () => {
+  const a = createApi({ getStore: memoryStores(), env: () => ({ TEAM_CODE: 'e', BOSS_CODE: 'p' }) });
+  const go = (path, body, token) => a(new Request(`http://x/api/${path}`, { method: body ? 'POST' : 'GET', headers: token ? { Authorization: `Bearer ${token}` } : {}, body: body ? JSON.stringify(body) : undefined }));
+  const t1 = (await (await go('auth', { action: 'signup', name: 'Léa', email: 'l@x.ca', password: 'secret1', code: 'e' })).json()).token;
+  const t2 = (await (await go('auth', { action: 'signup', name: 'Noah', email: 'n@x.ca', password: 'secret1', code: 'e' })).json()).token;
+  await Promise.all([go('supplies', { action: 'low', key: 'bags' }, t1), go('supplies', { action: 'low', key: 'rags' }, t2)]);
+  const { low } = await (await go('supplies', null, t1)).json();
+  assert.deepEqual(Object.keys(low).sort(), ['bags', 'rags']);
 });

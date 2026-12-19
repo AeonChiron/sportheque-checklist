@@ -258,3 +258,12 @@ Plain static site + one serverless function. No build step.
 - Supplies (owner, 19 déc.): `/api/supplies` (GET `{low}`, POST `low`/`bought`; bought = leads only; never a name). Keys in `SUPPLIES` (app.js) = server list: towels, brownpaper (papier brun), disinfectant, detergent (savon à lessive), bags, rags, tissues. Employee tile « Il manque… », boss row « À acheter (n) » in the brief + link. Fictive mode fakes it.
 - Gym propre (owner, 19 déc.): `#propre` (supervisors), 4 grades in words (Très propre / Propre / Pas très propre / Malpropre), never a %. From the last 2 ended shifts over 4 days (`dayDigest(d, shift)`); a shift someone was scheduled for but nobody sent counts 0. Waits for week data (never says "Pas fait" while loading). Not public yet (would need a server route).
 - Spacing audit (scratchpad `audit.mjs`): 6 sizes × 6 screens, checks overflow, overlaps, uneven sides, text <8 px from card edge, clipped text, taps <40 px. Grid parents need `minmax(0, 1fr)` or the widest child pushes the card off-center (bug found on .md-wrap, .hb-grp, .md-zones).
+- Audit fixes (19 déc., from a ChatGPT audit the owner shared; every claim checked in code first):
+  - Board storage: one blob per shift, key `date/<sha(who)[0..16]>-<shift>` (who = byEmail, else `name:<lowercase>`). `readDay(d)` merges the old `date` list with the slots (slot wins; `{deleted:true}` tombstones hide). Never write the old `date` list again. `@netlify/blobs` is 8.1 (no conditional writes before v10), hence one key per shift. Tests use `putDay`/`getDay` helpers.
+  - Server ignores an `open` draft that arrives after a finished shift (`{ok, kept:'final'}`).
+  - Supplies: one key per item `low/<key>`.
+  - Reminder marked `reminded` only after `sendTo` returned > 0 (retries next 5-min run).
+  - Problem `resolvedAt` uses `clock()` (month summary test was date-dependent).
+  - Fictive data always keeps ≥ 2 open problems (supervisor exercise).
+  - Client queue (`js/board.js`): single-flight `flushQueue`, removes only what was sent (by content), returns `{refused}`; `publishShift` → `'refused'` on 400/403/409 (finish screen stays, toast `savedRefused`); a successful send drops older queued copies of the same shift.
+  - End of shift / abandon: `parkFlags(state)` moves unsent reports into LOOSE (retried later), `clearPhotos(keptPhotos())` keeps their photos; `sending` is a Set (was WeakSet).
