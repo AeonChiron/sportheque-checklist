@@ -99,6 +99,7 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
   const settings = () => getStore('settings');
   const pushes = () => getStore('push');
   // Les codes d'inscription : ceux que l'admin a changés dans l'app, sinon ceux de Netlify.
+  const openSignup = () => /^(yes|oui|1|true)$/i.test(String(env().OPEN_SIGNUP || ''));
   async function codes() {
     const e = env();
     const saved = (await settings().get('codes', { type: 'json' })) || {};
@@ -131,7 +132,9 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
     if (req.method === 'GET') {
       // Propriétaire (17 déc.) : pour l'instant, les codes employé et superviseur sont publics
       // (affichés sur le formulaire d'inscription). Jamais le code admin.
+      // 19 déc. : inscription ouverte (OPEN_SIGNUP) : plus de code employé ni superviseur.
       if (new URL(req.url).searchParams.get('codes')) {
+        if (openSignup()) return json({ open: true });
         const c = await codes();
         return json({ codes: { team: c.TEAM_CODE || '', boss: c.BOSS_CODE || '' } });
       }
@@ -147,10 +150,11 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
     }
     if (b.action === 'signup') {
       const { TEAM_CODE, BOSS_CODE, ADMIN_CODE } = await codes();
-      if (!TEAM_CODE || !BOSS_CODE) return json({ error: 'codes-missing' }, 503);
       const role = ['boss', 'admin'].includes(b.role) ? b.role : 'employee';
+      const open = role !== 'admin' && openSignup(); // l'admin a toujours besoin de son code
+      if (!open && (!TEAM_CODE || !BOSS_CODE)) return json({ error: 'codes-missing' }, 503);
       const want = role === 'admin' ? ADMIN_CODE : role === 'boss' ? BOSS_CODE : TEAM_CODE;
-      if (!want) return json({ error: 'code' }, 403);
+      if (!open && !want) return json({ error: 'code' }, 403);
       const name = String(b.name || '').trim().slice(0, 40);
       const password = String(b.password || '');
       if (!name) return json({ error: 'name' }, 400);
@@ -161,8 +165,8 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
       const rawIp = (req.headers.get('x-nf-client-connection-ip') || req.headers.get('x-forwarded-for') || '?').split(',')[0].trim().slice(0, 60);
       const ip = createHash('sha256').update(`tries:${rawIp}`).digest('hex').slice(0, 16); // ronde 9 : l'adresse n'est jamais gardée telle quelle
       const tries = (await settings().get(`tries:${day}`, { type: 'json' })) || {};
-      if ((tries[ip] || 0) >= 10 || (tries._all || 0) >= 2000) return json({ error: 'tries' }, 429); // par connexion; le plafond global est haut pour qu'une personne ne bloque pas toute l'équipe
-      if (!sameText(String(b.code || '').trim().toLowerCase(), String(want).trim().toLowerCase())) {
+      if (!open && ((tries[ip] || 0) >= 10 || (tries._all || 0) >= 2000)) return json({ error: 'tries' }, 429); // par connexion; le plafond global est haut pour qu'une personne ne bloque pas toute l'équipe
+      if (!open && !sameText(String(b.code || '').trim().toLowerCase(), String(want).trim().toLowerCase())) {
         await settings().setJSON(`tries:${day}`, { ...tries, [ip]: (tries[ip] || 0) + 1, _all: (tries._all || 0) + 1 });
         return json({ error: 'code' }, 403);
       }

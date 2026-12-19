@@ -23,7 +23,7 @@ const api = createApi({
   getStore: memoryStores(),
   push: devPush,
   fetchFn: async (url, opt) => { console.log('[ntfy]', url, opt?.headers?.Title); return new Response('ok'); },
-  env: () => ({ TEAM_CODE: process.env.TEAM_CODE || 'equipe', BOSS_CODE: process.env.BOSS_CODE || 'patron', ADMIN_CODE: process.env.ADMIN_CODE || 'admin-test' }),
+  env: () => ({ TEAM_CODE: process.env.TEAM_CODE || 'equipe', BOSS_CODE: process.env.BOSS_CODE || 'patron', ADMIN_CODE: process.env.ADMIN_CODE || 'admin-test', OPEN_SIGNUP: process.env.OPEN_SIGNUP || 'yes' }),
 });
 
 const ROOT = new URL('.', import.meta.url).pathname;

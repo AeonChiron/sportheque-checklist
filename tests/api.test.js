@@ -836,3 +836,18 @@ test('Codes publics (pour l’instant) : employé et superviseur seulement, jama
   assert.deepEqual(d, { codes: { team: 'Equipe', boss: 'Patron' } });
   assert.ok(!JSON.stringify(d).includes('Secret-admin'));
 });
+
+test('Inscription ouverte (OPEN_SIGNUP) : employé et superviseur sans code, jamais l’admin', async () => {
+  const a = createApi({ getStore: memoryStores(), env: () => ({ TEAM_CODE: 'Equipe', BOSS_CODE: 'Patron', ADMIN_CODE: 'Secret-admin', OPEN_SIGNUP: 'yes' }) });
+  const post = (b) => a(new Request('http://x/api/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }));
+  const g = await (await a(new Request('http://x/api/auth?codes=1'))).json();
+  assert.deepEqual(g, { open: true });
+  const e = await post({ action: 'signup', email: 'e@x.ca', name: 'Emma', password: 'secret1', role: 'employee' });
+  assert.equal(e.status, 200); assert.equal((await e.json()).user.role, 'employee');
+  const s = await post({ action: 'signup', email: 's@x.ca', name: 'Sam', password: 'secret1', role: 'boss' });
+  assert.equal(s.status, 200); assert.equal((await s.json()).user.role, 'boss');
+  const ad = await post({ action: 'signup', email: 'a@x.ca', name: 'Al', password: 'secret1', role: 'admin' });
+  assert.equal(ad.status, 403);
+  const ad2 = await post({ action: 'signup', email: 'a@x.ca', name: 'Al', password: 'secret1', role: 'admin', code: 'Secret-admin' });
+  assert.equal(ad2.status, 200);
+});

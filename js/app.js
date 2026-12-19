@@ -4674,6 +4674,7 @@ $('#restartBtn').addEventListener('click', () => {
 $('#authClose').addEventListener('click', () => authSheet(false));
 $('#authBackdrop').addEventListener('click', () => authSheet(false));
 let publicCodesNow = null;
+const signupOpen = () => publicCodesNow?.open === true;
 $('#aCode').addEventListener('input', (e) => { e.target.dataset.auto = ''; });
 function paintAuth() {
   paintStatic();
@@ -4690,6 +4691,8 @@ function paintAuth() {
     if (known && (!inp.value || inp.dataset.auto === '1')) { inp.value = known; inp.dataset.auto = '1'; }
     else if (!known && inp.dataset.auto === '1') { inp.value = ''; inp.dataset.auto = ''; }
     if (up && !publicCodesNow && !paintAuth.asked) { paintAuth.asked = true; publicCodes().then((c) => { if (c) { publicCodesNow = c; paintAuth(); } }); }
+    // 19 déc. : inscription ouverte (le serveur le dit) : pas de champ de code.
+    $('#aCodeField').hidden = !up || signupOpen();
   }
   $('#aPass').autocomplete = up ? 'new-password' : 'current-password';
   $('#aShow').textContent = t($('#aPass').type === 'password' ? 'show' : 'hide');
@@ -4720,7 +4723,7 @@ $('#authForm').addEventListener('submit', async (ev) => {
   if (up && !fields.name) return fail('errName');
   if (!/^\S+@\S+\.\S+$/.test(fields.email)) return fail('errEmail');
   if (fields.password.length < 6) return fail('errPassword');
-  if (up && !fields.code && session.mode !== 'demo') return fail('errCode');
+  if (up && !fields.code && session.mode !== 'demo' && !signupOpen()) return fail('errCode');
   const btn = $('#authSubmit');
   btn.disabled = true;
   btn.textContent = '…';

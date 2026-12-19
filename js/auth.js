@@ -83,7 +83,7 @@ let codesCache = null;
 export async function publicCodes() {
   if (codesCache) return codesCache;
   if (session.mode !== 'accounts') return null;
-  try { const r = await request('auth?codes=1', { timeout: 6000 }); if (r?.codes?.team || r?.codes?.boss) codesCache = r.codes; } catch { /* pas grave : on demande au superviseur */ }
+  try { const r = await request('auth?codes=1', { timeout: 6000 }); if (r?.open === true) codesCache = { open: true }; else if (r?.codes?.team || r?.codes?.boss) codesCache = r.codes; } catch { /* pas grave : on demande au superviseur */ }
   return codesCache;
 }
 
