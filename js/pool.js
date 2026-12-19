@@ -86,8 +86,11 @@ export function mountPool(root) {
     // Écran large (ordinateur, tablette couchée) : la colonne du milieu est pleine, mais les côtés sont
     // vides. Le lapin se tient debout à gauche, grand, à côté des boutons (ronde 7).
     const side = (W - Math.min(640, W)) / 2;
-    s.wide = side >= 170 && H >= 480; // 170 : la tablette couchée (1024 px) aussi
-    if (s.wide) s.size = Math.max(s.size, Math.min(420, H * 0.46 / RATIO * 1.25, side * (side < 300 ? 0.98 : 0.78)));
+    // Seulement s'il y est plus grand qu'au milieu : l'iPad Pro debout (1024 px) a toute la place au
+    // milieu, et sur le côté (192 px) le lapin de 380 px chevauchait les boutons (vu dans Responsively, 19 déc.).
+    const sideSize = Math.min(420, H * 0.46 / RATIO * 1.25, side * (side < 300 ? 0.98 : 0.78));
+    s.wide = side >= 170 && H >= 480 && sideSize > s.size; // 170 : la tablette couchée (1024 px) aussi
+    if (s.wide) s.size = sideSize;
     // Téléphone couché : pas la place entre le titre et le bouton. Le lapin se cache plutôt que de couvrir le texte.
     hero.style.display = !s.wide && edges.bottom - edges.top < 56 * RATIO ? 'none' : '';
     hero.style.width = `${s.size}px`;
