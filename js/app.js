@@ -5787,7 +5787,8 @@ async function ensureWeek(mon, force = false) {
   try {
     const r = await loadWeek(weekDates(mon).filter((d) => d <= todayISO()));
     wk.days[mon] = Object.fromEntries(Object.entries(r.days || {}).map(([d, list]) => [d, (list || []).filter((x) => !x.open)]));
-  } catch { wk.days[mon] = {}; }
+    (wk.live ||= {})[mon] = r.live !== false; // false : seulement ce téléphone (pas de réseau) — Gym propre ne juge pas là-dessus
+  } catch { wk.days[mon] = {}; (wk.live ||= {})[mon] = false; }
   wk.loading[mon] = false;
   rerenderWeek();
 }
@@ -6167,8 +6168,9 @@ function openSupplies() {
     <p class="lede">${esc(t(lead ? 'spLedeBoss' : 'spLede'))}</p>
     <ul class="sp-list" id="spList"></ul>`, (root) => {
     paint(root);
-    const wait = setInterval(() => { if (!root.isConnected) clearInterval(wait); else if (supplies.at) { paint(root); clearInterval(wait); } }, 300);
-    root.addEventListener('click', (e) => {
+    const list = root.querySelector('#spList'); // nouvelle liste à chaque ouverture : un seul écouteur (avant, il s'ajoutait sur la feuille à chaque fois)
+    const wait = setInterval(() => { if (!list.isConnected) clearInterval(wait); else if (supplies.at) { paint(root); clearInterval(wait); } }, 300);
+    list.addEventListener('click', (e) => {
       const lo = e.target.closest('[data-sp-low]'); if (lo) { lo.disabled = true; send(root, 'low', lo.dataset.spLow); return; }
       const bo = e.target.closest('[data-sp-bought]'); if (bo) { bo.disabled = true; send(root, 'bought', bo.dataset.spBought); }
     });
@@ -6184,6 +6186,7 @@ function cleanSlots() {
   for (let k = 0; k <= 3 && out.length < 2; k++) {
     const d = addDays(todayISO(), -k);
     if (!wk.days[mondayOf(d)]) return null; // pas encore chargé : on ne dit pas « Pas fait » pour rien
+    if (wk.live?.[mondayOf(d)] === false) return 'offline'; // pas les quarts de l'équipe : on ne pénalise personne
     for (const sh of [2, 1]) {
       if (out.length >= 2) break;
       if (k === 0 && nowM < toMin(SHIFTS[sh].end)) continue; // pas encore fini
@@ -6199,6 +6202,7 @@ function cleanSlots() {
 function cleanGrade() {
   const slots = cleanSlots();
   if (!slots) return { slots: [], level: -2 };
+  if (slots === 'offline') return { slots: [], level: -3 };
   if (!slots.length) return { slots, level: -1 };
   const score = slots.reduce((a, x) => a + x.pct, 0) / slots.length;
   return { slots, level: score >= 90 ? 0 : score >= 70 ? 1 : score >= 40 ? 2 : 3 };
@@ -6219,7 +6223,7 @@ function renderClean() {
   const slotLine = (x) => `<li class="cl-slot${x.missed ? ' missed' : ''}"><span>${esc(t('clSlot', SHIFTS[x.sh][lang()].short, dayWord(x.d).toLowerCase()))}</span><b>${esc(x.missed ? t('clMissed') : word(x.pct >= 90 ? 0 : x.pct >= 70 ? 1 : x.pct >= 40 ? 2 : 3))}</b></li>`;
   $('#cleanBody').innerHTML = `<section class="cl-card lv${level < 0 ? 'x' : level}" aria-live="polite">
       <p class="cl-now">${esc(t('clNow'))}</p>
-      <p class="cl-word">${esc(level === -2 ? '…' : level < 0 ? t('clNone') : word(level))}</p>
+      <p class="cl-word">${esc(level === -2 ? '…' : level === -3 ? t('clOffline') : level < 0 ? t('clNone') : word(level))}</p>
       <ol class="cl-scale" aria-hidden="true">${CLEAN_LEVELS.map((_, i) => `<li class="${i === level ? 'on' : ''}"><span></span><small>${esc(word(i))}</small></li>`).join('')}</ol>
     </section>
     ${slots.length ? `<p class="block-label">${esc(t('clBased'))}</p><ul class="cl-slots">${slots.map(slotLine).join('')}</ul>` : ''}
