@@ -4454,3 +4454,69 @@ html.intro #auth .pool-fict { animation: in-soft .9s cubic-bezier(.16, 1, .3, 1)
 /* Propriétaire (20 déc.) : le titre s'écrit comme le logo officiel, « sporthèque » en minuscules
    (le logo ne change jamais; c'est le titre qui le suit, pour que l'intro passe de l'un à l'autre sans saut). */
 .pool-head .pool-gym { text-transform: lowercase; }
+
+/* ---- « Commencer » : blanc poli, reflet de métal, le lapin debout dessus (propriétaire, 20 déc.) ----
+   Le lapin (js/cta-bunny.js) voit une tache sur la flèche, la frotte; la tache part morceau par
+   morceau, la flèche saute, un reflet passe, il fait un clin d'œil. Le vieux lapin du coin se cache. */
+#auth:not(.inside) .mascot-float { display: none; }
+#auth:not(.inside) .pool-cta { overflow: visible; isolation: isolate; }
+:root:not([data-theme="dark"]) #auth:not(.inside) .pool-cta {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, 0) 44%),
+    linear-gradient(180deg, #ffffff 0%, #f6f9fc 28%, #e2e9f1 49%, #edf2f7 52%, #f8fafd 80%, #ffffff 100%);
+  border: 1px solid #fff;
+  box-shadow:
+    0 0 0 1px rgba(150, 172, 200, .55),
+    0 24px 44px -18px rgba(0, 36, 90, .72),
+    0 6px 14px -6px rgba(0, 36, 90, .32),
+    inset 0 2px 0 #fff,
+    inset 0 -2px 0 rgba(120, 142, 172, .16),
+    inset 0 -16px 22px -16px rgba(90, 115, 150, .3);
+}
+#auth:not(.inside) .pool-cta::after { content: none; }
+#auth:not(.inside) .pool-cta .wb-text, #auth:not(.inside) .pool-cta .wb-go { position: relative; z-index: 2; }
+/* Le texte : gravé dans le métal (bleu nuit, un fil de lumière dessous) */
+#auth:not(.inside) .gs-text b { font-size: 28px; letter-spacing: -.01em; padding-bottom: 2px; }
+:root:not([data-theme="dark"]) #auth:not(.inside) .gs-text b {
+  background: linear-gradient(180deg, #24497a 0%, #0c2142 58%, #1a3b66 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .95)); }
+:root:not([data-theme="dark"]) #auth:not(.inside) .gs-text em { color: #3f6890; font-weight: 550; letter-spacing: .005em; }
+/* Le reflet : une bande de chrome (sombre, blanche, sombre) qui glisse de temps en temps */
+.cta-shine { position: absolute; inset: 0; z-index: 1; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.cta-shine::before { content: ''; position: absolute; top: -40%; bottom: -40%; left: 0; width: 42%; transform: translateX(-140%) skewX(-22deg);
+  background: linear-gradient(90deg, rgba(150, 172, 205, 0) 0%, rgba(150, 172, 205, .32) 30%, rgba(255, 255, 255, 1) 50%, rgba(150, 172, 205, .32) 70%, rgba(150, 172, 205, 0) 100%);
+  animation: cta-sweep 7s cubic-bezier(.45, 0, .2, 1) 2.5s infinite; }
+@keyframes cta-sweep { 0% { transform: translateX(-140%) skewX(-22deg); } 16%, 100% { transform: translateX(360%) skewX(-22deg); } }
+.pool-cta.gleam .cta-shine::before { animation: cta-sweep-once 1.1s cubic-bezier(.3, 0, .2, 1) both; }
+@keyframes cta-sweep-once { from { transform: translateX(-140%) skewX(-22deg); } to { transform: translateX(360%) skewX(-22deg); } }
+.pool-cta.gleam .wb-go { animation: cta-pop .7s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes cta-pop { 0% { transform: scale(1); } 35% { transform: scale(1.16); } 100% { transform: scale(1); } }
+/* La tache : de la poussière grise avec un coup de doigt (peinte par Higgsfield, choix A, 20 déc.).
+   --wipe (0 → 1) fait glisser un masque de droite à gauche : ce que la moppe a frotté devient propre. */
+.cta-smudge { --wipe: 0; position: absolute; z-index: 3; right: -2px; top: 50%; width: 96px; height: 96px; margin-top: -48px; pointer-events: none; transition: opacity .6s ease;
+  -webkit-mask-image: linear-gradient(to left, transparent calc(var(--wipe) * 130% - 30%), #000 calc(var(--wipe) * 130%));
+  mask-image: linear-gradient(to left, transparent calc(var(--wipe) * 130% - 30%), #000 calc(var(--wipe) * 130%)); }
+.cta-smudge.gone { opacity: 0; }
+.cta-smudge img { display: block; width: 100%; height: 100%; opacity: .95; }
+/* Propre : trois petites étoiles */
+.cta-stars { position: absolute; z-index: 4; right: 8px; top: 50%; width: 70px; height: 70px; margin-top: -40px; pointer-events: none; }
+.cta-stars i { position: absolute; width: 18px; height: 18px; opacity: 0; filter: drop-shadow(0 0 5px rgba(255, 255, 255, .95)) drop-shadow(0 0 2px rgba(80, 190, 255, .9));
+  background: linear-gradient(90deg, transparent 44%, #fff 50%, transparent 56%), linear-gradient(0deg, transparent 44%, #fff 50%, transparent 56%); }
+.cta-stars i:nth-child(1) { right: 2px; top: 2px; }
+.cta-stars i:nth-child(2) { right: 42px; top: 10px; width: 12px; height: 12px; }
+.cta-stars i:nth-child(3) { right: 14px; bottom: 4px; width: 14px; height: 14px; }
+.pool-cta.gleam .cta-stars i { animation: cta-star .8s ease-out both; }
+.pool-cta.gleam .cta-stars i:nth-child(2) { animation-delay: .12s; }
+.pool-cta.gleam .cta-stars i:nth-child(3) { animation-delay: .22s; }
+@keyframes cta-star { 0% { opacity: 0; transform: scale(.2) rotate(0); } 40% { opacity: 1; transform: scale(1.15) rotate(25deg); } 100% { opacity: 0; transform: scale(.5) rotate(50deg); } }
+/* Le lapin : les pieds sur le haut du bouton, la moppe tombe sur la flèche (mesuré dans la vidéo :
+   pieds à 86,6 % de la hauteur, moppe à 52,5 % de la largeur, largeur = 0,5836 × hauteur). */
+.cta-bunny { --bh: clamp(176px, 34svh, 250px); position: absolute; z-index: 5; pointer-events: none;
+  height: var(--bh); width: calc(var(--bh) * .5836);
+  right: calc(42px - var(--bh) * .5836 * .475 + var(--shift, 0px)); bottom: calc(100% - var(--bh) * .134 - 2px);
+  filter: drop-shadow(0 6px 6px rgba(4, 30, 70, .28)); }
+.cta-bunny .cb-layer { position: absolute; inset: 0; }
+.cta-bunny .cb-layer[hidden] { display: none; }
+.cta-bunny canvas, .cta-bunny img { display: block; width: 100%; height: 100%; }
+#auth.inside .cta-bunny, #auth.inside .cta-smudge, #auth.inside .cta-stars, #auth.inside .cta-shine { display: none; }
+@media (prefers-reduced-motion: reduce) { .cta-shine::before, .pool-cta.gleam .wb-go, .pool-cta.gleam .cta-stars i { animation: none !important; } .cta-smudge { display: none; } }

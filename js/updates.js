@@ -3,6 +3,26 @@
 // grosse mise à jour; les avis de l'admin (serveur + courriel) guident la suivante.
 export const UPDATES = [
   {
+    id: '2026-12-20-lapin-bouton',
+    date: '2026-12-20',
+    fr: {
+      title: 'Le lapin sur « Commencer », intro et formation',
+      items: [
+        '**Page d’accueil** : une courte vidéo du lapin au gym, puis le titre « sporthèque » se pose (en minuscules, comme le logo).',
+        '**Commencer** : un bouton blanc poli. Le lapin est debout dessus, voit la poussière sur la flèche, la frotte, la flèche brille, il fait un clin d’œil, puis il cligne des yeux en attendant.',
+        '**Formation** : plus d’exercices sur l’accueil. L’équipe a déjà les tâches de son quart.',
+      ],
+    },
+    en: {
+      title: 'The rabbit on “Start”, intro and training',
+      items: [
+        '**Front page**: a short video of the rabbit at the gym, then the “sporthèque” title lands (lowercase, like the logo).',
+        '**Start**: a polished white button. The rabbit stands on it, spots dust on the arrow, scrubs it off, the arrow shines, he winks, then blinks while he waits.',
+        '**Training**: no more exercises on the home screen. The team already has its shift tasks.',
+      ],
+    },
+  },
+  {
     id: '2026-12-19-fournitures',
     date: '2026-12-19',
     fr: {

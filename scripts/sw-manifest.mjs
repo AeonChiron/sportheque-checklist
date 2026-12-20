@@ -13,7 +13,7 @@ export const FILES = [
   'vendor/three.module.min.js', 'vendor/qrcode.js',
   'vendor/idb-keyval/index.js', 'vendor/ios-haptics/index.js', 'vendor/ios-haptics/utils.js', 'vendor/auto-animate/index.js',
   ...ls('fonts', /\.woff2$/),
-  'media/rabbit-idle.mp4', 'media/rabbit-idle.webp',
+  'media/rabbit-idle.mp4', 'media/rabbit-idle.webp', 'media/rabbit-scrub.mp4', 'media/rabbit-scrub.webp', 'media/smudge-dust.webp', 'media/rabbit-idle2.mp4',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/rabbit.svg', 'icons/rabbit-hello.svg', 'icons/rabbit-cheer.svg', 'icons/rabbit-rest.svg',
   'icons/logo-sportheque.png', 'icons/logo-sportheque-dark.png', 'icons/mark-sportheque.png', 'icons/mark-sportheque-dark.png',
   ...ls('icons/avatars', /\.webp$/),

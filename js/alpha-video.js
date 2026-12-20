@@ -12,7 +12,7 @@ void main() {
   gl_FragColor = vec4(c, a); // la couleur est déjà posée sur du noir (déjà multipliée par a)
 }`;
 
-export function mountAlphaVideo(box, { src, poster, width, height, still = false }) {
+export function mountAlphaVideo(box, { src, poster, width, height, still = false, loop = true }) {
   const img = new Image();
   img.src = poster; img.alt = ''; img.draggable = false; img.className = 'av-still';
   img.width = width; img.height = height;
@@ -38,7 +38,7 @@ export function mountAlphaVideo(box, { src, poster, width, height, still = false
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
 
   const vid = document.createElement('video');
-  vid.muted = true; vid.loop = true; vid.playsInline = true; vid.preload = 'auto';
+  vid.muted = true; vid.loop = loop; vid.playsInline = true; vid.preload = 'auto';
   vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
   vid.src = src;
   let raf = 0, live = false, wanted = false;
@@ -64,5 +64,6 @@ export function mountAlphaVideo(box, { src, poster, width, height, still = false
     pause() { wanted = false; vid.pause(); cancelAnimationFrame(raf); raf = 0; },
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) vid.pause(); else if (wanted) ctl.play(); });
+  ctl.video = vid; // le bouton « Commencer » suit le temps de la vidéo (la tache part au bon moment)
   return ctl;
 }

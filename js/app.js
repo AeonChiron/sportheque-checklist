@@ -18,6 +18,7 @@ import { FICTIVE_PEOPLE, enterFictive, exitFictive, fictiveProgress } from './fi
 import { createProblem, listProblems, getProblem, setProblemStatus, photoSrc, undoProblem, listMyProblems } from './problems.js';
 import { illustration, zoneMap, tvDiagram } from './illustrations.js';
 import { mountPool } from './pool.js';
+import { mountCtaBunny } from './cta-bunny.js';
 import { puzzleHTML } from './puzzle.js';
 import { spring, boing, flip, bubbles, mountCaustics, flipbookPunch, paperPlane, mountPrint } from './motion.js';
 import { publishShift, flushQueue, loadWeek, loadRecent, keepReport, deleteShift } from './board.js';
@@ -151,8 +152,11 @@ function show(id) {
   paintShiftPill();
   const target = document.getElementById(id);
   if (id === 'auth') pool().start(); else poolCtl?.stop();
+  if (id !== 'auth') ctaCtl?.stop();
+  const introNow = id === 'auth' && !location.hash && introDue() && !reducedMotion();
+  if (id === 'auth' && prev !== 'auth' && !introNow && !session.user) ctaBunny().start(900); // le lapin frotte la tache sur « Commencer »
   // L'intro : la vidéo du lapin au gym, la première fois qu'on arrive sur la page d'accueil (pas par un lien).
-  if (id === 'auth' && !location.hash && introDue() && !reducedMotion()) {
+  if (introNow) {
     const auth = $('#auth');
     document.documentElement.classList.remove('intro'); // l'entrée lente du plancher cède la place à la vidéo (elle revient aux visites suivantes)
     auth.classList.add('pre'); // le titre et les boutons attendent la fin de la vidéo
@@ -967,6 +971,9 @@ function trainingState() {
   };
 }
 function trainingCard() {
+  // Propriétaire (20 déc.) : plus d'exercices — l'équipe a déjà les tâches de son quart. La formation reste
+  // (un gym pour faire semblant, la visite guidée), sans liste de choses à faire en plus.
+  return '';
   if (!training() || adminHome()) return '';
   const list = TRAIN[bossWatching() ? 'boss' : 'employee'];
   const done = trainingState();
@@ -1169,7 +1176,7 @@ function startTour() {
     tip.className = 'tour-tip done';
     tip.style.cssText = '';
     const need = !hasSched() && !bossWatching();
-    const train = training() && !need && !bossWatching(); // le superviseur n'a pas d'exercices (17 déc.)
+    const train = false; // plus d'exercices (propriétaire, 20 déc.)
     tip.innerHTML = `<img class="tour-cheer" src="icons/rabbit-cheer.svg" alt="" draggable="false"><h2 id="tourH">${esc(t(skipped ? 'tourSkipTitle' : 'tourDoneTitle'))}</h2><p>${esc(t(need ? 'tourDoneSched' : train ? 'tourDoneTrain' : 'tourDoneText'))}</p>
       <div class="tour-btns"><button type="button" class="btn primary" data-tour="${need ? 'sched' : train ? 'train' : 'end'}">${esc(t(need ? 'tourDoneSchedGo' : train ? 'tourDoneTrainGo' : 'tourDoneGo'))}</button></div>`;
     if (!skipped) { celebrate(); sfx('full'); buzz('plate'); }
@@ -4323,6 +4330,8 @@ const AUTH_ERRORS = { code: 'errCode', exists: 'errExists', login: 'errLogin', e
 // Le plancher mouillé de la connexion (créé au premier affichage).
 let poolCtl = null;
 const pool = () => (poolCtl ||= mountPool($('#pool')));
+let ctaCtl = null;
+const ctaBunny = () => (ctaCtl ||= mountCtaBunny($('#poolStart'), { reduced: reducedMotion() }));
 function openAuth() {
   const fromLink = location.hash.startsWith('#probleme=');
   if (fromLink) authUI.role = 'boss'; // le lien d'un courriel va aux superviseurs
@@ -4569,6 +4578,7 @@ function paintFront() {
   }
   paintNextBox(inside);
   $('#poolStart').classList.toggle('fh', inside);
+  if (inside) ctaCtl?.stop(); // connecté : la carte « Bon retour », sans le lapin sur le bouton
   if (inside) { $('#poolNext').hidden = true; $('#poolDash').hidden = true; } // tout le reste vit dans le tableau de bord
   if (inside && !prefs.welcomed?.[session.user.email] && !paintFront.welcomeQueued) { paintFront.welcomeQueued = true; setTimeout(() => { paintFront.welcomeQueued = false; if (current === 'auth') maybeWelcome(); }, 1200); }
   $('#poolDash').hidden = true;
@@ -4722,6 +4732,7 @@ function arriveFront(auth) {
   pool().relayout(); // la place du lapin, mesurée avec la page à sa vraie place
   void auth.offsetWidth; // relance les animations (les lettres qui tombent)
   auth.classList.add('arrive');
+  if (!session.user) ctaBunny().start(1500); // le bouton est arrivé : il voit la tache
   setTimeout(() => { auth.classList.remove('arrive'); pool().start(); }, 2600);
 }
 function goFront() {

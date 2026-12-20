@@ -26,6 +26,8 @@ export function mountPool(root) {
   const hold = { on: false, x: 0, y: 0 };
   const edges = { top: 96, bottom: 600 };
   const dark = () => document.documentElement.dataset.theme === 'dark';
+  // Pas connecté : le lapin est debout sur le bouton « Commencer » (js/cta-bunny.js), pas dans le coin.
+  const heroOn = () => hero.style.display !== 'none' && root.closest('#auth')?.classList.contains('inside') !== false;
 
   // Propriétaire : le lapin va partout sur l'écran (pas juste de gauche à droite).
   function bounds() {
@@ -262,7 +264,7 @@ export function mountPool(root) {
     }
     if (!still) light(D); else { t = 3; light(D); }
     // Une lueur douce au sol sous le lapin, là où les rayons se croisent (Q63).
-    if (hero.style.display !== 'none') {
+    if (heroOn()) {
       const hh = s.size * RATIO, gx = s.x, gy = s.y - hh * 0.08, gr = s.size * 1.3;
       const pool = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
       const c = D ? '190,215,255' : '255,250,235', k = 0.8 + 0.08 * Math.sin(t * 0.6);
@@ -289,7 +291,7 @@ export function mountPool(root) {
       ring(r, `rgba(255,255,255,${fade * 0.85})`, 1.4);
     }
     // Son ombre au sol, un peu en bas à droite; la ligne mouillée autour des pieds (pas quand il est caché).
-    if (hero.style.display !== 'none') {
+    if (heroOn()) {
     const sh = ctx.createRadialGradient(s.x + 14, s.y + 4, 0, s.x + 14, s.y + 4, s.size * 0.5);
     sh.addColorStop(0, 'rgba(6,38,79,.36)'); sh.addColorStop(1, 'rgba(6,38,79,0)');
     ctx.fillStyle = sh;
