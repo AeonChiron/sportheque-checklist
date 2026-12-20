@@ -4451,3 +4451,6 @@ html.intro #auth .pool-fict { animation: in-soft .9s cubic-bezier(.16, 1, .3, 1)
 @media (prefers-reduced-motion: reduce) { .intro-film { display: none; } #auth.arrive .pool-head, #auth.arrive .pool-bottom, #auth.arrive .pool-top { animation: none; } }
 /* Téléphone, pas connecté : le petit mot « Merci » laisse sa place au lapin, plus grand dans son coin. */
 @media (max-width: 600px) { #auth:not(.inside) .pool-cheer { display: none; } }
+/* Propriétaire (20 déc.) : le titre s'écrit comme le logo officiel, « sporthèque » en minuscules
+   (le logo ne change jamais; c'est le titre qui le suit, pour que l'intro passe de l'un à l'autre sans saut). */
+.pool-head .pool-gym { text-transform: lowercase; }

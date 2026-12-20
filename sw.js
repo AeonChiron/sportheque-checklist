@@ -66,7 +66,7 @@ const MANIFEST = [{"url":"fonts/fraunces-latin-full-normal.woff2","revision":"9a
   {"url":"manifest.webmanifest","revision":"d46c08bd92fd"},
   {"url":"media/rabbit-idle.mp4","revision":"027ceaa61062"},
   {"url":"media/rabbit-idle.webp","revision":"6a1f2c2a7b32"},
-  {"url":"styles.css","revision":"54472cb29e79"},
+  {"url":"styles.css","revision":"1081219e89fc"},
   {"url":"vendor/auto-animate/index.js","revision":"ff3ed293e583"},
   {"url":"vendor/idb-keyval/index.js","revision":"e167d80cbf99"},
   {"url":"vendor/ios-haptics/index.js","revision":"086cbbd279e7"},
