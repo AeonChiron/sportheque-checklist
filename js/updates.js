@@ -11,6 +11,8 @@ export const UPDATES = [
         '**Intro** : les 4 vidéos du lapin sont maintenant nettes (agrandies en 4K). Chaque écran reçoit la bonne taille : un téléphone ne télécharge jamais la plus lourde. Sur un téléphone debout, le lapin reste dans l’image, oreilles comprises.',
         '**Signaler** : plus de courriels pour l’instant. Tout ce qu’un employé signale va dans l’Espace superviseur; un problème urgent passe en haut de la liste, avec une alerte sur le téléphone des superviseurs qui ont activé les avis.',
         'Grand écran : le message du jour n’est plus caché par le lapin. Téléphone : les petites cartes de l’accueil gardent leur marge.',
+        '**Tutoriel (Mode formation, employé)** : un vrai quart d’essai. Le lapin montre comment ouvrir une tâche et la cocher, puis l’employé fait toute sa liste; il revient pour quelques « pourquoi » importants. Terminer, envoyer, puis un tour de l’accueil. Rien n’est envoyé.',
+        '**Il manque un produit** est maintenant dans Signaler (un seul bouton).',
       ],
     },
     en: {
@@ -19,6 +21,8 @@ export const UPDATES = [
         '**Intro**: the 4 rabbit videos are now sharp (upscaled to 4K). Each screen gets the right size: a phone never downloads the heaviest one. On an upright phone the rabbit stays in frame, ears included.',
         '**Report**: no emails for now. Everything an employee reports goes to the supervisor area; an urgent problem goes to the top of the list, with an alert on the phone of supervisors who turned on notifications.',
         'Big screens: the daily message is no longer hidden by the rabbit. Phones: the small home cards keep their margin.',
+        '**Tutorial (training mode, employee)**: a real practice shift. The rabbit shows how to open a task and check it off, then the employee does the whole list; he comes back for a few important whys. End, send, then a tour of the home screen. Nothing is sent.',
+        '**Running low** now lives inside Report (one button).',
       ],
     },
   },

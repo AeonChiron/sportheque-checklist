@@ -1115,6 +1115,8 @@ function openOnboarding({ after = null, real = false } = {}) {
 function startTour() {
   const key = session.user?.email;
   if (!key || $('#tour')) return;
+  // Mode formation, employé : le tutoriel est un quart d'essai complet (propriétaire, 22 déc.).
+  if (FICTIVE && !bossWatching() && !isBoss() && !session.user.visitor && !prefs.simNew) { startPractice(); return; }
   if (current !== 'hub') { openHub({ keep: true }); setTimeout(startTour, 450); return; }
   prefs.welcomed = { ...(prefs.welcomed || {}), [key]: true };
   savePrefs();
@@ -1273,6 +1275,171 @@ function startTour() {
   const onScroll = () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; if (box.isConnected) place(); else removeEventListener('scroll', onScroll, true); }); };
   addEventListener('scroll', onScroll, { capture: true, passive: true });
   requestAnimationFrame(() => { box.classList.add('on'); show(); });
+}
+// ---------- Le quart d'essai (Mode formation, employé) ----------
+// Propriétaire (22 déc.) : le tutoriel fait vivre un vrai quart. Au début, quelques bulles montrent
+// comment ça marche (ouvrir une tâche, la cocher); ensuite l'employé continue seul, et le lapin
+// revient seulement pour 4 « pourquoi » importants (tirés de La méthode). À la fin : Terminer, envoyer,
+// puis les autres choses de l'accueil. Rien ne part : c'est le gym pour faire semblant.
+const practice = { on: false };
+function startPractice() {
+  if ($('#tour')) return;
+  if (current !== 'hub' && current !== 'checklist') { openHub({ keep: true }); setTimeout(startPractice, 450); return; }
+  const key = session.user.email;
+  prefs.welcomed = { ...(prefs.welcomed || {}), [key]: true }; savePrefs();
+  practice.on = true;
+  const box = document.createElement('div');
+  box.id = 'tour';
+  box.className = 'tour pr-tour';
+  box.innerHTML = '<div class="tour-hole" aria-hidden="true"></div><div class="tour-tip pr-tip" role="dialog" aria-live="polite" aria-labelledby="tourH"></div>';
+  document.body.append(box);
+  const hole = box.querySelector('.tour-hole'), tip = box.querySelector('.tour-tip');
+  const probe = document.createElement('div'), full = document.createElement('div');
+  probe.style.cssText = 'position:fixed;left:1000px;top:1000px;width:1000px;height:1000px;visibility:hidden;pointer-events:none';
+  full.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none';
+  box.append(probe, full);
+  const scale = () => { const p = probe.getBoundingClientRect(), f = full.getBoundingClientRect(); return { x: p.left / 1000 || 1, y: p.top / 1000 || 1, w: p.width / 1000 || 1, h: p.height / 1000 || 1, vw: f.width || innerWidth, vh: f.height || innerHeight }; };
+  const sheetOpen = () => !$('#sheet').hidden;
+  const tasks = () => (state?.date ? planTasks() : []);
+  const isDone = (it) => Boolean(state?.tasks?.[it.id]?.done || state?.tasks?.[it.id]?.skipped);
+  const nextTask = () => tasks().find((it) => !isDone(it));
+  const row = (it) => it && $(`#taskList li[data-id="${CSS.escape(it.id)}"]`);
+  // Les 4 conseils : les tâches dont le « pourquoi » compte, après la première (elle sert à apprendre).
+  let tipIds = null;
+  const pickTips = () => { const list = tasks().filter((it) => it.id !== 'pointage'); tipIds = new Set(list.slice(1).filter((it) => whyOf(it)).slice(0, 4).map((it) => it.id)); };
+  const seenTips = new Set();
+  let stage = current === 'checklist' && state?.date ? 'idea' : 'hub', target = null, typing = 0, shown = '', opened = false, hubI = 0;
+  const HUB = [['#hubBody .t-flag', 'prFlag'], ['#hubBody .t-plan', 'prPlan'], ['#hubBody [data-hub="method"]', 'prMethod'], ['#hubAccount', 'prAcct']];
+  function place() {
+    if (!target || !target.isConnected) { hole.style.opacity = '0'; return; }
+    hole.style.opacity = '';
+    const k = scale(), pad = 8, r0 = target.getBoundingClientRect();
+    const r = { left: r0.left / k.x, top: r0.top / k.y, width: r0.width / k.w, height: r0.height / k.h }; r.bottom = r.top + r.height;
+    const vh = k.vh / k.y;
+    hole.style.cssText = `left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px;border-radius:${Math.min(28, r.height / 2 + pad)}px`;
+    const th = tip.offsetHeight || 200, below = vh - r.bottom - pad - 24, above = r.top - pad - 24;
+    const side = th <= below ? 'below' : th <= above ? 'above' : 'over';
+    tip.style.cssText = side === 'below' ? `top:${r.bottom + pad + 14}px` : side === 'above' ? `bottom:${vh - r.top + pad + 14}px` : (r.top > vh / 2 ? 'top:64px' : 'bottom:12px');
+    tip.dataset.side = side;
+    const tr0 = tip.getBoundingClientRect(), tr = { left: tr0.left / k.x, width: tr0.width / k.w };
+    tip.style.setProperty('--ax', `${Math.min(Math.max(r.left + r.width / 2 - tr.left - 8, 18), tr.width - 34)}px`);
+  }
+  // Le texte s'écrit comme si le lapin le tapait; un toucher sur la bulle le montre en entier.
+  function typeOut(el, text) {
+    clearInterval(typing);
+    if (reducedMotion()) { el.textContent = text; return; }
+    let n = 0; el.textContent = ''; el.classList.add('typing');
+    typing = setInterval(() => { n += text[n] === ' ' ? 2 : 1; el.textContent = text.slice(0, n); if (n >= text.length) { clearInterval(typing); el.classList.remove('typing'); } }, 22);
+  }
+  // say(): une bulle. act = 'ok' (bouton Compris), 'next' (Suivant) ou '' (attend un geste sur la page).
+  function say(el, kicker, title, text, act = '', extra = '') {
+    const sig = `${kicker}|${title}|${text}|${act}`;
+    target = el; box.classList.remove('hide'); box.classList.toggle('free', !act);
+    if (sig === shown) { place(); return; }
+    shown = sig;
+    tip.className = 'tour-tip pr-tip';
+    tip.innerHTML = `<div class="pr-coach" aria-hidden="true"><span class="pr-bun"><img src="icons/rabbit-hello.svg" alt="" draggable="false"></span></div>
+      <p class="pr-kick">${esc(kicker)}</p><h2 id="tourH">${esc(title)}</h2><p class="pr-say"></p>${extra}
+      <div class="tour-btns"><button type="button" class="link" data-pr="skip">${esc(t('prSkip'))}</button>${act ? `<button type="button" class="btn primary" data-pr="${act}">${esc(t(act === 'ok' ? 'prOk' : 'tourNext'))}</button>` : ''}</div>`;
+    typeOut(tip.querySelector('.pr-say'), text);
+    place(); for (const ms of [120, 350, 700]) setTimeout(() => { if (box.isConnected) place(); }, ms);
+    sfx('step');
+  }
+  const quiet = () => { target = null; shown = ''; box.classList.add('hide'); };
+  const bar = () => { const all = tasks(), n = all.filter(isDone).length; return all.length ? `<div class="pr-bar" aria-hidden="true"><i style="width:${Math.round((100 * n) / all.length)}%"></i></div><p class="pr-count num">${esc(t('prCount', n, all.length))}</p>` : ''; };
+  function tick() {
+    if (!box.isConnected) return;
+    if (!FICTIVE) { end(); return; }
+    if (sheetOpen()) { if (stage === 'open') opened = true; quiet(); return; } // un panneau ouvert : le lapin attend
+    if ($('#momentAllDone')?.classList.contains('on')) return quiet(); // le bravo « tout est coché » d'abord
+    if (stage === 'hub') {
+      if (current === 'checklist' && state?.date) { stage = 'idea'; return tick(); }
+      if (current !== 'hub') return quiet();
+      const el = $('#hbMain [data-hub="start"]') || $('#hbMain');
+      return say(el, t('prKickStart'), t('prHubT'), t('prHub'));
+    }
+    if (['idea', 'punch', 'open', 'check', 'go', 'tasks'].includes(stage) && current !== 'checklist') return quiet(); // il est sorti de sa liste : on attend qu'il revienne
+    if (!tipIds && state?.date) pickTips();
+    const nx = nextTask();
+    if (stage === 'idea') return say($('#taskList') ? $('.list-head') : null, t('prKickStart'), t('prIdeaT'), t('prIdea'), 'next');
+    if (stage === 'punch') {
+      const p = tasks().find((it) => it.id === 'pointage');
+      if (!p || isDone(p)) { stage = 'open'; return tick(); }
+      return say(row(p)?.querySelector('.check'), t('prKickStart'), t('prPunchT'), t('prPunch'));
+    }
+    if (stage === 'open') {
+      if (!nx) { stage = 'finish'; return tick(); }
+      check.first = nx.id;
+      if (opened) { stage = 'check'; return tick(); }
+      return say(row(nx)?.querySelector('.task-main'), t('prKickStart'), t('prOpenT'), t('prOpen', nx.title));
+    }
+    if (stage === 'check') {
+      const first = tasks().find((it) => it.id === check.first) || nx;
+      if (!first || isDone(first)) { stage = 'go'; return tick(); }
+      return say(row(first)?.querySelector('.check'), t('prKickStart'), t('prCheckT'), t('prCheck'));
+    }
+    if (stage === 'go') return say(row(nx) || $('#taskList'), t('prKickGo'), t('prGoT'), t('prGo'), 'ok', bar());
+    if (stage === 'tasks') {
+      if (!nx) { stage = 'finish'; return tick(); }
+      if (tipIds.has(nx.id) && !seenTips.has(nx.id)) {
+        const el = row(nx); if (el && !el.dataset.prSeen) { el.dataset.prSeen = '1'; el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); }
+        return say(el, t('prKickWhy'), nx.title, whyOf(nx).replace(/\*\*/g, ''), 'ok', bar());
+      }
+      return quiet();
+    }
+    if (stage === 'finish') {
+      if (current === 'finish') { stage = 'send'; return tick(); }
+      if (current !== 'checklist') return quiet();
+      return say($('#finishBtn'), t('prKickEnd'), t('prFinishT'), t('prFinish', t('finishReady').replace(/^✓\s*/, '')));
+    }
+    if (stage === 'send') {
+      if (current === 'sent' || (current === 'hub' && hist.recent?.length)) { stage = 'after'; return tick(); }
+      if (current !== 'finish') return quiet();
+      return say($('#sendBtn'), t('prKickEnd'), t('prSendT'), t('prSend', t('saveShift')));
+    }
+    if (stage === 'after') {
+      if (current !== 'hub') return quiet();
+      while (hubI < HUB.length && !($(HUB[hubI][0])?.offsetParent)) hubI += 1;
+      if (hubI >= HUB.length) { stage = 'done'; return tick(); }
+      const [sel, k] = HUB[hubI];
+      const el = $(sel); if (el && !el.dataset.prSeen) { el.dataset.prSeen = '1'; el.scrollIntoView({ block: 'center' }); }
+      return say(el, t('prKickMore'), t(`${k}T`), t(k), 'next');
+    }
+    if (stage === 'done' && !box.classList.contains('fin')) {
+      box.classList.add('fin'); box.classList.remove('hide', 'free'); target = null;
+      { const k = scale(); hole.style.cssText = `left:${k.vw / 2 / k.x}px;top:${k.vh / 2 / k.y}px;width:0;height:0`; }
+      tip.className = 'tour-tip done pr-tip'; tip.style.cssText = '';
+      tip.innerHTML = `<img class="tour-cheer" src="icons/rabbit-cheer.svg" alt="" draggable="false"><h2 id="tourH">${esc(t('prDoneT'))}</h2><p>${esc(t('prDone'))}</p>
+        <div class="tour-btns"><button type="button" class="btn primary" data-pr="end">${esc(t('tourDoneGo'))}</button></div>`;
+      celebrate(); sfx('full'); buzz('plate');
+      tip.querySelector('[data-pr]').focus({ preventScroll: true });
+    }
+  }
+  const check = {};
+  function end() {
+    practice.on = false; clearInterval(loop); clearInterval(typing);
+    box.classList.remove('on'); setTimeout(() => box.remove(), 300);
+    removeEventListener('resize', place); removeEventListener('scroll', onScroll, true);
+    for (const el of document.querySelectorAll('[data-pr-seen]')) delete el.dataset.prSeen;
+    if (current === 'checklist') renderChecklist();
+  }
+  box.addEventListener('click', (e) => {
+    const say = e.target.closest('.pr-say.typing'); if (say) { clearInterval(typing); say.classList.remove('typing'); say.textContent = shown.split('|')[2]; return; }
+    const b = e.target.closest('[data-pr]'); if (!b) return;
+    const act = b.dataset.pr;
+    if (act === 'skip' || act === 'end') { end(); return; }
+    if (stage === 'idea') stage = 'punch';
+    else if (stage === 'go') stage = 'tasks';
+    else if (stage === 'tasks') { const nx = nextTask(); if (nx) seenTips.add(nx.id); }
+    else if (stage === 'after') hubI += 1;
+    shown = ''; tick();
+  });
+  box.addEventListener('keydown', (e) => { if (e.key === 'Escape') end(); });
+  let scrollRaf = 0;
+  const onScroll = () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; if (box.isConnected) place(); }); };
+  addEventListener('resize', place); addEventListener('scroll', onScroll, { capture: true, passive: true });
+  const loop = setInterval(tick, 350);
+  requestAnimationFrame(() => { box.classList.add('on'); tick(); });
 }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-tour-open]')) { closeSheet(); setTimeout(startTour, 360); } });
 // Carte « Mon horaire » en haut de Mes shifts.
@@ -1837,7 +2004,7 @@ function confettiRain() {
       if (p.y > H + 30) continue;
       x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.scale(1, Math.cos(p.sw * 1.6));
       x.fillStyle = p.c;
-      if (p.round) { x.beginPath(); x.arc(0, 0, p.w / 2, 0, Math.PI * 2); x.fill(); } else x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      if (p.round) { x.beginPath(); x.arc(0, 0, Math.abs(p.w) / 2, 0, Math.PI * 2); x.fill(); } else x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
       x.restore();
     }
     if (el < LIFE) requestAnimationFrame(tick); else cv.remove();
@@ -2402,7 +2569,7 @@ function openFlag({ where = '', urgentFirst = false, after = null } = {}) {
       <p class="eyebrow danger">${ICON.flag}${t('flag')}</p>
       <h2>${t('flagTitle')}</h2>
     </div>
-    <div class="cat-grid">${Object.entries(CATEGORIES).map(([k, v]) => `<button type="button" data-cat="${k}" aria-pressed="false">${catIcon(k)}<span>${esc(v[lang()])}</span></button>`).join('')}</div>
+    <div class="cat-grid">${Object.entries(CATEGORIES).map(([k, v]) => `<button type="button" data-cat="${k}" aria-pressed="false">${catIcon(k)}<span>${esc(k === 'materiel' && suppliesReady() ? t('flagRunLow') : v[lang()])}</span></button>`).join('')}</div>
     <div class="flag-more" hidden>
       <label class="field"><span id="flagWhereLabel">${t('where')}</span>
         <input id="flagWhere" list="areaList" placeholder="${esc(t('wherePh'))}" value="${esc(where)}">
@@ -2449,6 +2616,8 @@ function openFlag({ where = '', urgentFirst = false, after = null } = {}) {
     refreshAlerts().then(() => { if (root.contains(text)) paint(); });
     for (const b of root.querySelectorAll('[data-cat]')) {
       b.onclick = () => {
+        // Propriétaire (22 déc.) : « Il manque un produit » fait partie de Signaler et ouvre la liste des fournitures.
+        if (b.dataset.cat === 'materiel' && suppliesReady()) { closeSheet(); setTimeout(openSupplies, 320); return; }
         category = b.dataset.cat;
         for (const o of root.querySelectorAll('[data-cat]')) o.setAttribute('aria-pressed', String(o === b));
         const more = root.querySelector('.flag-more');
@@ -2763,7 +2932,7 @@ $('#fHandoff').addEventListener('input', (ev) => { state.handoff = ev.target.val
 
 // Le quart n'a pas encore commencé (ex. mardi 7:30 vu jeudi) : on peut cocher, pas envoyer.
 function shiftStartAt(st = state) { const at = dateOf(st.date); at.setHours(0, toMin(st.start), 0, 0); return at; }
-function notStarted() { return Boolean(state?.start && state?.date) && Date.now() < shiftStartAt().getTime(); }
+function notStarted() { return !practice.on && Boolean(state?.start && state?.date) && Date.now() < shiftStartAt().getTime(); }
 function sendWhen() {
   const time = f(toMin(state.start));
   if (state.date === todayISO()) return t('sendAtTime', time);
@@ -6012,8 +6181,7 @@ function hubEmployee() {
   return `${holidayNotice()}${hubMainCard(tg)}${trainingCard()}${swapOffers()}${tg ? glanceCard(tg) : ''}
     <nav class="hb-tiles" aria-label="${esc(t('hubAsk'))}">
       ${tile('plan', 'plan', t('tPlan'), t('tPlanSub'))}
-      ${tile('flag', 'flag', t('tFlag'), t('tFlagSub'))}
-      ${suppliesReady() ? tile('supplies', 'box', t('spTile'), suppliesSub()) : (loadSupplies(), '')}
+      ${tile('flag', 'flag', t('tFlag'), t(suppliesReady() ? 'tFlagSubLow' : 'tFlagSub'))}${suppliesReady() ? '' : (loadSupplies(), '')}
       ${fixable ? tile('mine', 'mine', t('tMine'), t('tMineSub'), `<span class="hb-badge num">${esc(t('fixBadge', fixable))}</span>`) : ''}
     </nav>
     ${smallLinks()}`;

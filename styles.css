@@ -4535,3 +4535,27 @@ html.intro #auth .pool-fict { animation: in-soft .9s cubic-bezier(.16, 1, .3, 1)
 @media (min-width: 760px) {
   #auth .pool-ui { max-width: 720px; padding-left: calc(var(--gutter-l) + 40px); padding-right: calc(var(--gutter-r) + 40px); }
 }
+/* Le quart d'essai (Mode formation, employé, 22 déc.) : la page reste utilisable sous la bulle (on
+   coche vraiment); le lapin parle dans le coin de la bulle, le texte s'écrit tout seul. */
+.pr-tour { pointer-events: none; }
+.pr-tour .tour-tip { pointer-events: auto; }
+.pr-tour .tour-hole { pointer-events: none; cursor: default; }
+.pr-tour.hide { opacity: 0; }
+.pr-tour.hide .tour-tip { pointer-events: none; }
+.pr-tour.free .tour-hole { box-shadow: 0 0 0 200vmax rgba(6, 18, 36, .5); }
+.pr-tour.fin { pointer-events: auto; }
+.pr-tip { padding: 16px 18px 14px 18px; padding-top: 18px; }
+.pr-tip:not(.done) { padding-left: 86px; min-height: 120px; }
+.pr-coach { position: absolute; left: 12px; top: 14px; width: 62px; height: 62px; }
+.pr-bun { display: block; width: 62px; height: 62px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 35%, #e6f2ff, #9cc8f0); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .7), 0 6px 14px -6px rgba(10, 50, 100, .5); }
+.pr-bun img, .pr-bun video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; transform: scale(1.5) translateY(16%); }
+.pr-bun video { transform: none; object-position: 50% 30%; }
+.pr-kick { margin: 0; font: 700 11px/1.2 var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--accent, #1a6fc4); }
+.pr-say { min-height: 2.8em; }
+.pr-say.typing::after { content: ''; display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -2px; background: currentColor; animation: pr-caret .8s steps(2) infinite; }
+@keyframes pr-caret { to { opacity: 0; } }
+.pr-bar { height: 6px; margin: 10px 0 2px; border-radius: 3px; background: var(--sunk); overflow: hidden; }
+.pr-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #2a80c8, #4fb3ff); transition: width .5s var(--ease); }
+.pr-count { margin: 0; font-size: 13px; color: var(--muted); }
+@media (max-width: 360px) { .pr-tip:not(.done) { padding-left: 18px; padding-top: 82px; } .pr-coach { left: 50%; translate: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .pr-say.typing::after { animation: none; } }

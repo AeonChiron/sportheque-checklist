@@ -92,7 +92,7 @@ function stepBubbles(now) {
     g.beginPath(); g.arc(p.x, p.y, Math.max(0.5, r), 0, Math.PI * 2);
     if (!popping) g.fill();
     g.stroke();
-    if (!popping) { g.fillStyle = 'rgba(255, 255, 255, .85)'; g.beginPath(); g.arc(p.x - r * 0.35, p.y - r * 0.35, r * 0.22, 0, Math.PI * 2); g.fill(); }
+    if (!popping) { g.fillStyle = 'rgba(255, 255, 255, .85)'; g.beginPath(); g.arc(p.x - r * 0.35, p.y - r * 0.35, Math.max(0, r * 0.22), 0, Math.PI * 2); g.fill(); }
   }
   g.globalAlpha = 1;
   L.raf = L.list.length ? requestAnimationFrame(stepBubbles) : 0;
