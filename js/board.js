@@ -37,14 +37,18 @@ const absent = (err) => [400, 403, 404, 405, 409].includes(err?.status); // 403 
 // Audit (19 déc.) : un seul envoi de la file à la fois, et on ne retire que ce qui est vraiment parti :
 // un quart ajouté pendant l'envoi reste dans la file (avant, il était effacé).
 // Réponse : { refused } = les quarts finis que le serveur a refusés (trop tard, invalides).
-const same = (a, b) => a.date === b.date && a.shift === b.shift && a.name === b.name;
+const same = (a, b) => a.date === b.date && a.shift === b.shift && a.name === b.name && (a.uid || '') === (b.uid || '');
 const dropFromQueue = (shift) => writeJSON(QUEUE, readJSON(QUEUE, []).filter((x) => JSON.stringify(x) !== JSON.stringify(shift)));
+// Téléphone partagé : un quart en file part seulement avec le compte qui l'a fait. Avant, la personne suivante
+// l'envoyait sous son nom, le serveur refusait (403) et le quart était perdu.
+const notMine = (x) => Boolean(x.uid && session.user?.uid && x.uid !== session.user.uid);
 let flushing = null;
 export function flushQueue() {
   if (!shared() || !session.token) return Promise.resolve({ refused: 0 });
   if (!flushing) flushing = (async () => {
     let refused = 0;
     for (const shift of readJSON(QUEUE, [])) {
+      if (notMine(shift)) continue;
       try { await post(shift); dropFromQueue(shift); }
       catch (err) { if (absent(err)) { dropFromQueue(shift); if (!shift.open && [400, 403, 409].includes(err.status)) refused++; } }
     }
@@ -104,7 +108,7 @@ export async function loadWeek(dates) {
 // Avant, une vieille copie locale (quart effacé, essais) gonflait certaines vues.
 function pendingLocal() {
   const out = {};
-  for (const s of readJSON(QUEUE, [])) { const c = sanitizeShift(s); if (c) (out[c.date] ||= []).push(c); }
+  for (const s of readJSON(QUEUE, [])) { if (notMine(s)) continue; const c = sanitizeShift(s); if (c) (out[c.date] ||= []).push(c); }
   return out;
 }
 

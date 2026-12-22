@@ -135,6 +135,8 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
     const s = await sessions().get(sha(m[1]), { type: 'json' });
     if (!s || s.exp < Date.now()) return null;
     const u = await users().get(s.email, { type: 'json' });
+    // Mot de passe changé par un superviseur : les téléphones connectés avant ne le sont plus.
+    if (u?.sessionsFrom && s.exp - SESSION_DAYS * 864e5 < u.sessionsFrom) return null;
     return u && !u.removed ? u : null;
   }
 
@@ -151,9 +153,9 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
       // (affichés sur le formulaire d'inscription). Jamais le code admin.
       // 19 déc. : inscription ouverte (OPEN_SIGNUP) : plus de code employé ni superviseur.
       if (new URL(req.url).searchParams.get('codes')) {
-        if (openSignup()) return json({ open: true });
+        if (openSignup()) return json({ open: true, bossCode: true }); // le code superviseur, lui, est toujours demandé
         const c = await codes();
-        return json({ codes: { team: c.TEAM_CODE || '', boss: c.BOSS_CODE || '' } });
+        return json({ codes: { team: c.TEAM_CODE || '' } }); // jamais le code superviseur : un inconnu le lirait
       }
       const u = await currentUser(req);
       return u ? json({ user: publicUser(u) }) : json({ error: 'auth' }, 401);
@@ -168,7 +170,7 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
     if (b.action === 'signup') {
       const { TEAM_CODE, BOSS_CODE, ADMIN_CODE } = await codes();
       const role = ['boss', 'admin'].includes(b.role) ? b.role : 'employee';
-      const open = role !== 'admin' && openSignup(); // l'admin a toujours besoin de son code
+      const open = role === 'employee' && openSignup(); // superviseur et admin : toujours leur code
       if (!open && (!TEAM_CODE || !BOSS_CODE)) return json({ error: 'codes-missing' }, 503);
       const want = role === 'admin' ? ADMIN_CODE : role === 'boss' ? BOSS_CODE : TEAM_CODE;
       if (!open && !want) return json({ error: 'code' }, 403);
@@ -320,6 +322,7 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
       if (password.length < 6 || password.length > 200) return json({ error: 'password' }, 400);
       u.salt = randomBytes(16).toString('hex');
       u.hash = hashPassword(password, u.salt);
+      if (email !== me.email) u.sessionsFrom = Date.now(); // sauf si c’est le sien : on ne se déconnecte pas soi-même
       await users().setJSON(email, u);
       await settings().delete(`login:${sha(email)}`); // un nouveau mot de passe enlève aussi la pause de 24 h
       return json({ ok: true });
@@ -528,7 +531,13 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
       const files = (Array.isArray(b.photos) ? b.photos : []).slice(0, MAX_PROBLEM_PHOTOS)
         .map((s) => (typeof s === 'string' ? Buffer.from(s, 'base64') : null))
         .filter((buf) => buf && buf.length > 3 && buf.length <= MAX_PHOTO_BYTES && buf[0] === 0xff && buf[1] === 0xd8);
-      const id = problemId();
+      // Réseau lent : le téléphone peut renvoyer un signalement déjà reçu. Même personne, même moment, même
+      // contenu = même identifiant : il n'est gardé (et annoncé) qu'une fois.
+      const sentAt = Date.parse(b.at || ''), age = Date.now() - sentAt;
+      const id = age >= 0 && age < 7 * 864e5
+        ? sentAt.toString(36).padStart(9, '0') + sha(JSON.stringify([me.email, clean.at, clean.category, clean.location, clean.text])).slice(0, 8)
+        : problemId();
+      if (await problems().get(id, { type: 'json' })) return json({ id });
       await Promise.all(files.map((buf, i) => photos().set(`${id}-${i}`, buf)));
       await cleanPhotos();
       const p = { ...clean, id, by: me.name, byEmail: me.email, photos: files.length, status: 'open', resolvedBy: '', resolvedAt: '', ghost: me.role === 'admin' && !me.workMode };
@@ -632,6 +641,7 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
       if (n > 0) { const fresh = (await pushes().get(key, { type: 'json' })) || rec; await pushes().setJSON(key, { ...fresh, reminded: day }); }
       sent += n;
     }
+    try { await cleanPhotos(); } catch { /* les rappels passent d'abord */ } // promis : 90 jours, même sans nouveau signalement
     return sent + await weeklyDue(now) + await monthlyDue(now) + await noSchedDue(now);
   }
   // Propriétaire (Q57) : le résumé du mois, fait tout seul le 1er (9 h) pour les superviseurs :

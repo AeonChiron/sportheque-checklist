@@ -4,6 +4,7 @@
 import http from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import handler from './api/send-report.js';
 import { renderReportHtml, reportSubject } from './js/report.js';
 import { createApi, memoryStores } from './netlify/lib/api.mjs';
@@ -26,8 +27,8 @@ const api = createApi({
   env: () => ({ TEAM_CODE: process.env.TEAM_CODE || 'equipe', BOSS_CODE: process.env.BOSS_CODE || 'patron', ADMIN_CODE: process.env.ADMIN_CODE || 'admin-test', OPEN_SIGNUP: process.env.OPEN_SIGNUP || 'yes' }),
 });
 
-const ROOT = new URL('.', import.meta.url).pathname;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
+const ROOT = fileURLToPath(new URL('.', import.meta.url)); // un vrai chemin, sur Windows aussi
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4', '.webmanifest': 'application/manifest+json' };
 const PORT = process.env.PORT || 3000;
 
 http.createServer(async (req, res) => {
@@ -58,7 +59,7 @@ http.createServer(async (req, res) => {
   if (!path.startsWith(ROOT)) { res.statusCode = 403; return res.end(); }
   try {
     let data = await readFile(path);
-    if (process.env.DEMO && path.endsWith('/js/config.js')) data = Buffer.from(String(data).replace('demo: false', 'demo: true'));
+    if (process.env.DEMO && path === join(ROOT, 'js', 'config.js')) data = Buffer.from(String(data).replace('demo: false', 'demo: true'));
     res.setHeader('Content-Type', TYPES[extname(path)] || 'application/octet-stream');
     res.end(data);
   } catch {

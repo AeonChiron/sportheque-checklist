@@ -5,7 +5,7 @@ Live: GitHub Pages (main) https://aeonchiron.github.io/sportheque-checklist/ · 
 
 ## Rules that matter most
 - Netlify deploys only when a commit message has `[netlify]`, and only when the owner asks (it costs credits).
-- Push to main only when the owner asks. Before committing: `npm run sw`, then `npm test` (86 pass).
+- Push to main only when the owner asks. Before committing: `npm run sw`, then `npm test` (87 pass).
 - Québec French, tutoiement, plain words. Never rank people or name them on what's missing. Prices in CAD.
 - Screenshot every visible change (Playwright, deviceScaleFactor 2). Add a `js/updates.js` entry at each big update.
 
@@ -19,6 +19,15 @@ Live: GitHub Pages (main) https://aeonchiron.github.io/sportheque-checklist/ · 
 - "Il manque un produit" is now inside Signaler and opens the supplies list. The separate employee tile is gone.
 - Mode formation seeds only one special task (Félix, 9+ days out) and no weekly repeat. A test checks this.
 - Fixed two canvas errors (negative arc radius in the confetti and in the water-glass bubbles).
+
+## Checklist audit, batch 1 (22 Dec, this commit)
+- Shared phone: a shift or report waiting offline is only sent by the account that made it (it used to be lost at the next person's sign-in).
+- Server, live only after a Netlify deploy: supervisor sign-up always needs BOSS_CODE, and that code is never sent to the browser.
+  Set a NEW BOSS_CODE before that deploy: the old one was public. A re-sent report is stored once. A password reset signs out the old phones.
+  90-day photo cleanup runs daily, even with no new report.
+- Supplies: "depuis" uses the local day, and the button works again after a network error. "Envoi du courriel" is gone.
+- Lighter first load (two big rabbit drawings wait until needed). `dev-server.js` works on Windows.
+- NOT checked yet: supervisor flows in the browser, 4 weeks of schedule by hand, design at every size, accessibility, all English text, README.
 
 ## Unfinished
 - **Netlify is behind.** The last deploy was 51402d5 (20 Dec). The 5 commits after it aren't on Netlify: 4K intro,

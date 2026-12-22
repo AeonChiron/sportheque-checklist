@@ -77,6 +77,7 @@ test('Équipe : le superviseur voit les comptes et remet un mot de passe', async
   assert.equal((await call('users', { token: emp })).status, 403);
   assert.equal((await call('users', { token: boss })).data.users.length, 2);
   assert.equal((await call('users', { method: 'POST', body: { action: 'reset', email: 'marie@x.ca', password: 'nouveau1' }, token: boss })).status, 200);
+  assert.equal((await call('auth', { token: emp })).status, 401); // l'ancien téléphone est déconnecté
   assert.equal((await call('auth', { method: 'POST', body: { action: 'login', email: 'marie@x.ca', password: 'nouveau1' } })).status, 200);
   assert.equal((await call('users', { method: 'POST', body: { action: 'remove', email: 'marie@x.ca' }, token: boss })).status, 200);
   assert.equal((await call('auth', { token: emp })).status, 401); // compte retiré : plus de session
@@ -733,10 +734,11 @@ test('Rappel du quart : pas de rappel un jour de congé; horaire vide → un pet
 // ---------- Revue des experts (rondes 4 et 5) ----------
 test('Revue : l’admin protégé, vraies dates, rappel tôt le matin, idées plafonnées', async () => {
   const { a, go, sign, sent } = kit();
-  const admin = await sign('Esteban', 'admin'), boss = await sign('Martine', 'boss'), noah = await sign('Noah');
+  const admin = await sign('Esteban', 'admin'), boss = await sign('Martine', 'boss'); let noah = await sign('Noah');
   assert.equal((await go('users', { action: 'reset', email: 'esteban@x.ca', password: 'pirate1' }, boss)).status, 404); // un superviseur ne prend pas le compte admin
   assert.equal((await go('users', { action: 'schedule', email: 'esteban@x.ca', schedule: {} }, boss)).status, 404);
   assert.equal((await go('users', { action: 'reset', email: 'noah@x.ca', password: 'nouveau1' }, admin)).status, 200);
+  noah = (await go('auth', { action: 'login', email: 'noah@x.ca', password: 'nouveau1' })).data.token; // son ancien téléphone est déconnecté
   assert.equal((await go('plan', { action: 'conge', date: '2026-13-40' }, noah)).status, 400);
   assert.equal((await go('plan', { action: 'task', date: '2026-02-30', title: 'x', who: '*' }, boss)).status, 400);
   // un quart à 6 h 05 : le rappel de 5 h 55 passe malgré les heures calmes
@@ -838,23 +840,24 @@ test('Équipe ronde 6 : le % du résumé = celui de l’app, anglais, désactiva
   assert.equal(en.title, 'Your November summary is ready'); assert.match(en.body, /100%/);
 });
 
-test('Codes publics (pour l’instant) : employé et superviseur seulement, jamais le code admin', async () => {
+test('Codes publics : employé seulement, jamais le code superviseur ni admin', async () => {
   const a = createApi({ getStore: memoryStores(), env: () => ({ TEAM_CODE: 'Equipe', BOSS_CODE: 'Patron', ADMIN_CODE: 'Secret-admin' }) });
   const r = await a(new Request('http://x/api/auth?codes=1'));
   const d = await r.json();
   assert.equal(r.status, 200);
-  assert.deepEqual(d, { codes: { team: 'Equipe', boss: 'Patron' } });
+  assert.deepEqual(d, { codes: { team: 'Equipe' } });
   assert.ok(!JSON.stringify(d).includes('Secret-admin'));
 });
 
-test('Inscription ouverte (OPEN_SIGNUP) : employé et superviseur sans code, jamais l’admin', async () => {
+test('Inscription ouverte (OPEN_SIGNUP) : employé sans code; superviseur et admin toujours avec leur code', async () => {
   const a = createApi({ getStore: memoryStores(), env: () => ({ TEAM_CODE: 'Equipe', BOSS_CODE: 'Patron', ADMIN_CODE: 'Secret-admin', OPEN_SIGNUP: 'yes' }) });
   const post = (b) => a(new Request('http://x/api/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }));
   const g = await (await a(new Request('http://x/api/auth?codes=1'))).json();
-  assert.deepEqual(g, { open: true });
+  assert.deepEqual(g, { open: true, bossCode: true });
   const e = await post({ action: 'signup', email: 'e@x.ca', name: 'Emma', password: 'secret1', role: 'employee' });
   assert.equal(e.status, 200); assert.equal((await e.json()).user.role, 'employee');
-  const s = await post({ action: 'signup', email: 's@x.ca', name: 'Sam', password: 'secret1', role: 'boss' });
+  assert.equal((await post({ action: 'signup', email: 's@x.ca', name: 'Sam', password: 'secret1', role: 'boss' })).status, 403); // un inconnu
+  const s = await post({ action: 'signup', email: 's@x.ca', name: 'Sam', password: 'secret1', role: 'boss', code: 'Patron' });
   assert.equal(s.status, 200); assert.equal((await s.json()).user.role, 'boss');
   const ad = await post({ action: 'signup', email: 'a@x.ca', name: 'Al', password: 'secret1', role: 'admin' });
   assert.equal(ad.status, 403);
@@ -921,4 +924,16 @@ test('Audit : deux fournitures signalées en même temps restent les deux', asyn
   await Promise.all([go('supplies', { action: 'low', key: 'bags' }, t1), go('supplies', { action: 'low', key: 'rags' }, t2)]);
   const { low } = await (await go('supplies', null, t1)).json();
   assert.deepEqual(Object.keys(low).sort(), ['bags', 'rags']);
+});
+
+test('Un signalement renvoyé (réseau lent) n’est gardé qu’une fois', async () => {
+  const a = createApi({ getStore: memoryStores(), env: () => ({ TEAM_CODE: 'e', BOSS_CODE: 'p' }) });
+  const go = async (path, body, token) => (await a(new Request(`http://x/api/${path}`, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined }))).json();
+  const emp = (await go('auth', { action: 'signup', name: 'Marie', email: 'm@x.ca', password: 'secret1', code: 'e' })).token;
+  const boss = (await go('auth', { action: 'signup', name: 'Dan', email: 'd@x.ca', password: 'secret1', role: 'boss', code: 'p' })).token;
+  const p = { category: 'machine', text: 'Courroie', at: new Date(Date.now() - 60e3).toISOString(), urgent: true };
+  const one = await go('problems', p, emp), two = await go('problems', p, emp);
+  assert.ok(one.id); assert.equal(two.id, one.id);
+  await go('problems', { ...p, text: 'Autre chose' }, emp);
+  assert.equal((await go('problems', null, boss)).problems.length, 2);
 });

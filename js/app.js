@@ -380,7 +380,7 @@ function paintCrew() {
     $('#bucketArt').setAttribute('aria-label', pr ? t('barLabel', pr.done, pr.total) : t('bucketReady'));
   }
   const sent = $('#sentCrew');
-  if (sent && !sent.firstChild) sent.innerHTML = '<img class="mascot-img rest" src="icons/rabbit-rest.svg" alt="" draggable="false">';
+  if (sent && !sent.firstChild) sent.innerHTML = '<img class="mascot-img rest" src="icons/rabbit-rest.svg" loading="lazy" alt="" draggable="false">';
 }
 // Toucher la mascotte : il saute et dit un mot d'encouragement.
 let sayTimer = 0;
@@ -2686,6 +2686,7 @@ async function submitProblem(fl, s = state) {
     if (!sending.has(fl)) toast(t(fl.urgent ? 'flagDemo' : s.loose ? 'flagInBoss' : 'flagNoted'));
     return;
   }
+  fl.uid ||= session.user?.uid || ''; // téléphone partagé : il repart seulement avec ce compte
   sending.add(fl);
   if (state === s && current === 'checklist') renderChecklist();
   try {
@@ -2713,7 +2714,7 @@ async function submitProblem(fl, s = state) {
     if (!flagNeedsWork(fl)) (fl.photos || []).forEach(deletePhoto);
   }
 }
-const retryLoose = () => readLoose().forEach(({ fl, ctx }) => submitProblem(fl, ctx));
+const retryLoose = () => readLoose().forEach(({ fl, ctx }) => { if (!fl.uid || fl.uid === session.user?.uid) submitProblem(fl, ctx); });
 // Audit (19 déc.) : à la fin du quart, un signalement pas encore parti (pas de réseau) ne se perd plus :
 // il passe dans la file des signalements « hors quart » (renvoyée toute seule), avec ses photos.
 // Ceux en train de partir s'y rangent eux-mêmes à la fin de l'envoi (s.loose).
@@ -4939,7 +4940,8 @@ $('#restartBtn').addEventListener('click', () => {
 $('#authClose').addEventListener('click', () => authSheet(false));
 $('#authBackdrop').addEventListener('click', () => authSheet(false));
 let publicCodesNow = null;
-const signupOpen = () => publicCodesNow?.open === true;
+// Le code superviseur reste demandé même quand l'inscription des employés est ouverte (le serveur le dit).
+const signupOpen = () => publicCodesNow?.open === true && !(publicCodesNow.bossCode && authUI.role === 'boss');
 $('#aCode').addEventListener('input', (e) => { e.target.dataset.auto = ''; });
 function paintAuth() {
   paintStatic();
@@ -6413,7 +6415,7 @@ function openSupplies() {
     if (!list) return;
     list.innerHTML = SUPPLIES.map((x) => {
       const low = supplies.low?.[x.k];
-      const since = low ? t('spSince', dayWord(low.at.slice(0, 10)).toLowerCase()) : '';
+      const since = low ? t('spSince', dayWord(new Date(low.at).toLocaleDateString('en-CA')).toLowerCase()) : '';
       const btn = low
         ? (lead ? `<button type="button" class="btn small primary" data-sp-bought="${x.k}">${esc(t('spBought'))}</button>` : `<span class="sp-done">${HUB_ICO.check}${esc(t('spAlready'))}</span>`)
         : `<button type="button" class="btn small ghost" data-sp-low="${x.k}">${esc(t('spLow'))}</button>`;
@@ -6428,7 +6430,7 @@ function openSupplies() {
       toast(t(action === 'low' ? 'spThanks' : 'spBoughtToast'));
       paint(root);
       if (current === 'hub') renderHub({ animate: false });
-    } catch { toast(t('spOffline'), 'bad'); }
+    } catch { toast(t('spOffline'), 'bad'); paint(root); /* le bouton redevient actif */ }
   };
   openSheet(`<div class="sheet-head"><p class="eyebrow">${esc(t('spEyebrow'))}</p><h2>${esc(t('spTitle'))}</h2></div>
     <p class="lede">${esc(t(lead ? 'spLedeBoss' : 'spLede'))}</p>
