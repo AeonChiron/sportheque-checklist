@@ -1347,7 +1347,7 @@ function startPractice() {
     if (sig === shown) { place(); return; }
     shown = sig;
     // Le geste demandé doit être à l'écran : on y va avant de le montrer.
-    if (el && !act && !sheetOpen()) { const q = el.getBoundingClientRect(); if (q.top < 90 || q.bottom > innerHeight - 90) el.scrollIntoView({ block: 'center' }); }
+    if (el && !act && !sheetOpen()) { const q = el.getBoundingClientRect(); const head = current === 'checklist' && el.closest('#taskList') ? $('#checklist .topbar').getBoundingClientRect().bottom : 60; if (q.top < head + 10 || q.bottom > innerHeight - 90) { el.style.scrollMarginTop = `${head + 14}px`; el.scrollIntoView({ block: head > 60 ? 'start' : 'center' }); } }
     tip.className = 'tour-tip pr-tip';
     tip.innerHTML = `<div class="pr-coach" aria-hidden="true"><span class="pr-bun">${coach()}</span></div>
       <p class="pr-kick">${esc(kicker)}</p><h2 id="tourH">${esc(title)}</h2><p class="pr-say"></p>${extra}
@@ -1364,7 +1364,12 @@ function startPractice() {
   cueEl.type = 'button'; cueEl.className = 'pr-cue';
   cueEl.innerHTML = '<i aria-hidden="true"></i><span role="status"></span>';
   let cueTo = null;
-  cueEl.addEventListener('click', () => cueTo?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }));
+  cueEl.addEventListener('click', () => {
+    if (!cueTo) return;
+    const inList = !sheetOpen(); // dans la liste : juste sous l'en-tête, jamais caché derrière
+    if (inList) cueTo.style.scrollMarginTop = `${($('#checklist .topbar')?.getBoundingClientRect().bottom || 0) + 14}px`;
+    cueTo.scrollIntoView({ block: inList ? 'start' : 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  });
   const mark = (el) => { for (const o of document.querySelectorAll('.pr-next')) if (o !== el) o.classList.remove('pr-next'); el?.classList.add('pr-next'); };
   const noCue = () => { cueTo = null; mark(null); cueEl.remove(); };
   function cue(el, inView, below, above) {
@@ -1383,6 +1388,7 @@ function startPractice() {
     cueEl.dataset.dir = dir;
     const text = dir === 'down' ? below : dir === 'up' ? above : inView, sp = cueEl.querySelector('span');
     if (sp.textContent !== text) sp.textContent = text;
+    document.body.style.setProperty('--cue-h', `${cueEl.offsetHeight}px`); // le message « Annuler » se place au-dessus
   }
   function cueSheet() {
     const root = $('#sheetBody'), save = $('#flagSave');

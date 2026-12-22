@@ -4579,6 +4579,8 @@ html.intro #auth .pool-fict { animation: in-soft .9s cubic-bezier(.16, 1, .3, 1)
 :root[data-theme="dark"] .pr-next { outline-color: #6cc0ff; }
 @media (prefers-reduced-motion: reduce) { .pr-cue i { animation: none !important; } }
 /* Le message « Annuler » se place au-dessus de la barre-guide, jamais dessus. */
-body:has(> .pr-cue) .toast { bottom: calc(170px + env(safe-area-inset-bottom)); }
+body:has(> .pr-cue) .toast { bottom: calc(102px + var(--cue-h, 68px) + env(safe-area-inset-bottom)); }
 .pr-cue.in-sheet { min-height: 78px; } /* même hauteur pour chaque consigne : rien ne saute */
 @media (max-width: 360px), (max-height: 600px) { .pr-coach { display: none; } .pr-tip:not(.done) { padding: 14px 16px 10px; min-height: 0; } .pr-tip .pr-kick { display: none; } }
+/* De la place sous la dernière tâche, pour qu'elle monte au-dessus de la barre-guide. */
+body:has(> .pr-cue) #checklist > .bottom-spacer { height: calc(var(--cue-h, 68px) + 44px); }
