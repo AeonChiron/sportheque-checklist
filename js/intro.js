@@ -1,5 +1,5 @@
 // L'intro (propriétaire, 19 déc.) : à la première ouverture de la session, le lapin nettoie une
-// machine du gym (vidéo Higgsfield, media/intro.mp4), plein écran, SANS AUCUN TEXTE par-dessus.
+// machine du gym (vidéos Higgsfield, media/intro*-1080|1440|2160.mp4), plein écran, SANS AUCUN TEXTE par-dessus.
 // À la fin, la vidéo se fond dans la page d'accueil (le plancher bleu, le lapin dans le coin);
 // app.js fait ensuite apparaître « Sporthèque » et glisser le titre à sa place.
 // Un toucher pendant la vidéo la saute. Une fois par session, jamais sur un lien direct.
@@ -8,6 +8,22 @@
 const KEY = 'gym-intro';
 // Les scènes (propriétaire, 19 déc. : « 4 ou 5 variations, toutes dans le même gym ») : une au hasard à chaque visite.
 const CLIPS = ['intro', 'intro-vacuum', 'intro-mirror', 'intro-treadmill'];
+// Où est le lapin dans chaque scène (x en %) : un téléphone debout n'en voit qu'un quart de la largeur,
+// alors chaque scène a son cadrage, pour que le lapin reste dans l'image (oreilles comprises).
+const FOCUS = { intro: 77, 'intro-vacuum': 47, 'intro-mirror': 69, 'intro-treadmill': 61 };
+
+// Les vidéos existent en 3 tailles (propriétaire, 22 déc. : « complètement agrandies ») : les 4 scènes
+// ont été agrandies en 4K (Higgsfield), puis encodées en 1080, 1440 et 2160 lignes. On prend la plus
+// petite qui couvre l'écran (la vidéo remplit l'écran : un téléphone debout en montre une tranche, très
+// agrandie). Téléphone : 1440 au plus (2 Mo au lieu de 4). Économie de données : 1080.
+export function introHeight(w = innerWidth, h = innerHeight, dpr = window.devicePixelRatio || 1) {
+  const need = Math.max(h, (w * 9) / 16) * Math.min(dpr, 3);
+  const c = navigator.connection;
+  if (c?.saveData || /(^|-)2g$/.test(c?.effectiveType || '')) return 1080;
+  if (need <= 1150) return 1080;
+  if (need <= 1700 || Math.min(w, h) < 600) return 1440;
+  return 2160;
+}
 
 export function introDue() {
   try { return sessionStorage.getItem(KEY) !== '1'; } catch { return false; }
@@ -19,7 +35,7 @@ export function playIntro() {
   root.className = 'intro-film';
   root.setAttribute('aria-hidden', 'true'); // une image qui bouge, rien à lire
   const clip = CLIPS[Math.floor(Math.random() * CLIPS.length)];
-  root.innerHTML = `<video class="intro-vid" playsinline preload="auto" poster="media/${clip}-first.jpg"><source src="media/${clip}.mp4" type="video/mp4"></video>`;
+  root.innerHTML = `<video class="intro-vid" style="object-position:${FOCUS[clip] ?? 62}% 50%" playsinline preload="auto" poster="media/${clip}-first.jpg"><source src="media/${clip}-${introHeight()}.mp4" type="video/mp4"></video>`;
   document.body.append(root);
   const vid = root.querySelector('video');
   let done = false, guard = 0;

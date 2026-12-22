@@ -51,7 +51,7 @@ const MANIFEST = [{"url":"fonts/fraunces-latin-full-normal.woff2","revision":"9a
   {"url":"js/holidays.js","revision":"b3a52a4f2385"},
   {"url":"js/i18n.js","revision":"22bda9a8532a"},
   {"url":"js/illustrations.js","revision":"c6c8e281c2b5"},
-  {"url":"js/intro.js","revision":"e5ddb60d9b87"},
+  {"url":"js/intro.js","revision":"723b7502f0f0"},
   {"url":"js/keep.js","revision":"7c020b6864e5"},
   {"url":"js/manual.js","revision":"af0d644cfa96"},
   {"url":"js/method.js","revision":"00ce865813e7"},
