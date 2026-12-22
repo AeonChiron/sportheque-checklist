@@ -3240,7 +3240,8 @@ details.mt-card > summary:active { background: var(--sunk); }
 .tw-task small { font-size: 13px; color: var(--muted); }
 .tw-task .hb-ico { width: 30px; height: 30px; border-radius: 10px; background: color-mix(in srgb, var(--plate-r) 16%, transparent); color: var(--plate-r); }
 .tw-task .hb-ico svg { width: 17px; height: 17px; }
-.tw-chip.k-changed { border-color: color-mix(in srgb, #e0702a 55%, transparent); color: #c25a12; }
+.tw-chip.k-changed { border-color: color-mix(in srgb, #e0702a 55%, transparent); color: #a34708; }
+:root[data-theme="dark"] .tw-chip.k-changed { color: #f0935a; }
 .tw-chip.k-task { border-color: color-mix(in srgb, var(--plate-r) 50%, transparent); }
 .gl-boss { margin-top: 18px; padding: 14px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); display: grid; gap: 10px; }
 .gl-boss .block-label { margin: 0; }
@@ -4274,7 +4275,7 @@ body.fictive .screen > .quick-bar::before { top: calc(-1 * var(--fict-pad)); }
 .md-sec h2 + .md-ladder, .md-sec h2 + .md-gold, .md-sec h2 + .md-done { margin-top: 12px; }
 .md-ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .md-ladder li { display: flex; align-items: center; gap: 14px; margin-left: calc(var(--i) * 10px); padding: 14px 16px; border-radius: 18px; color: #fff; font-size: 16px; line-height: 1.35; background: var(--plate-r); }
-.md-ladder li:nth-child(2) { background: #d9652a; } .md-ladder li:nth-child(3) { background: #b88d00; } .md-ladder li:nth-child(4) { background: var(--plate-g); }
+.md-ladder li:nth-child(2) { background: #b34a12; } .md-ladder li:nth-child(3) { background: #856500; } .md-ladder li:nth-child(4) { background: #17703c; }
 .md-ladder b { flex: none; width: 22px; font: 700 26px/1 var(--display); opacity: .9; }
 .md-ladder strong { color: inherit; }
 .md-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -4286,7 +4287,7 @@ body.fictive .screen > .quick-bar::before { top: calc(-1 * var(--fict-pad)); }
 .md-when { flex: none; font: 600 14.5px/1.2 var(--display); color: var(--muted); white-space: nowrap; }
 .md-step p { margin: 5px 0 0 26px; color: var(--muted); font-size: 15.5px; line-height: 1.4; }
 .md-step p.md-why { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); color: var(--ink); }
-.md-why em { font-style: normal; font-weight: 750; color: var(--plate-g); }
+.md-why em { font-style: normal; font-weight: 750; color: #17703c; }
 :root[data-theme="dark"] .md-why em { color: #5cd18f; }
 .md-step.rest { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-left-width: 1px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 4%, transparent) 0 6px, transparent 6px 12px), var(--sunk); }
 .md-step.rest b { font-size: 15.5px; }

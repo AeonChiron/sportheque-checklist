@@ -22,8 +22,8 @@ Live: GitHub Pages (main) https://aeonchiron.github.io/sportheque-checklist/ · 
 
 ## Checklist audit, batch 1 (22 Dec, this commit)
 - Shared phone: a shift or report waiting offline is only sent by the account that made it (it used to be lost at the next person's sign-in).
-- Server, live only after a Netlify deploy: supervisor sign-up always needs BOSS_CODE, and that code is never sent to the browser.
-  Set a NEW BOSS_CODE before that deploy: the old one was public. A re-sent report is stored once. A password reset signs out the old phones.
+- Server, live only after a Netlify deploy: supervisor sign-up always needs SUPERVISOR_CODE, and that code is never sent to the browser.
+  Set a NEW SUPERVISOR_CODE before that deploy: the old one was public. A re-sent report is stored once. A password reset signs out the old phones.
   90-day photo cleanup runs daily, even with no new report.
 - Supplies: "depuis" uses the local day, and the button works again after a network error. "Envoi du courriel" is gone.
 - Lighter first load (two big rabbit drawings wait until needed). `dev-server.js` works on Windows.
@@ -33,7 +33,8 @@ Live: GitHub Pages (main) https://aeonchiron.github.io/sportheque-checklist/ · 
 - Batch 3: buttons are at least 44 px high (exceptions: the 7 week-day columns on a 320 px phone, the proportional day bar in La méthode).
   Checked: 28 days of zones and weekly tasks against js/manual.js, 5,520 odd-hour plans (time changes, New Year), holidays, "Hier en bref" by hand (4 shifts, 96 %),
   and 9 screens at 320, 430, 820 and 1440 px, light/dark, FR/EN: nothing cut off, no page errors. A shift of about 11 h or more gets one meal only.
-- NOT checked yet: removing a special task on screen, monthly totals by hand, larger text, keyboard and screen reader, all English text, README, handover to Daniel, a real iPhone.
+- Batch 4: contrast fixed (axe: 0 on 6 screens per role, light/dark), README rewritten, GUIDE-SUPERVISEUR.md added (owner must fill in 3 blanks).
+- NOT checked yet: removing a special task on screen, monthly totals by hand, a real screen reader, all English text, data backup and restore, a real iPhone.
 
 ## Unfinished
 - **Netlify is behind.** The last deploy was 51402d5 (20 Dec). The 5 commits after it aren't on Netlify: 4K intro,
