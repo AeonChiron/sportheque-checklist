@@ -3,6 +3,28 @@
 // grosse mise à jour; les avis de l'admin (serveur + courriel) guident la suivante.
 export const UPDATES = [
   {
+    id: '2026-12-22-verification',
+    date: '2026-12-22',
+    fr: {
+      title: 'Grande vérification',
+      items: [
+        '**Signaler** : un seul envoi, même avec deux touchers rapides. Sans réseau, le signalement part tout seul au retour, avec sa photo.',
+        '**Téléphone partagé** : un quart pas encore envoyé attend la personne qui l’a fait.',
+        '**Comptes** : le code superviseur est toujours demandé. Un nouveau mot de passe déconnecte les anciens téléphones.',
+        'Boutons plus grands, textes plus faciles à lire, première ouverture plus légère.',
+      ],
+    },
+    en: {
+      title: 'Big check-up',
+      items: [
+        '**Report**: sent only once, even with two quick taps. With no network, it leaves by itself later, with its photo.',
+        '**Shared phone**: a shift not sent yet waits for the person who did it.',
+        '**Accounts**: the supervisor code is always required. A new password signs out the old phones.',
+        'Bigger buttons, easier-to-read text, lighter first load.',
+      ],
+    },
+  },
+  {
     id: '2026-12-22-intro-nette',
     date: '2026-12-22',
     fr: {

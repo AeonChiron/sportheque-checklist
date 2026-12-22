@@ -22,7 +22,7 @@ Live: GitHub Pages (main) https://aeonchiron.github.io/sportheque-checklist/ · 
 
 ## Checklist audit, batch 1 (22 Dec, this commit)
 - Shared phone: a shift or report waiting offline is only sent by the account that made it (it used to be lost at the next person's sign-in).
-- Server, live only after a Netlify deploy: supervisor sign-up always needs SUPERVISOR_CODE, and that code is never sent to the browser.
+- Server: supervisor sign-up always needs SUPERVISOR_CODE, and that code is never sent to the browser.
   Set a NEW SUPERVISOR_CODE before that deploy: the old one was public. A re-sent report is stored once. A password reset signs out the old phones.
   90-day photo cleanup runs daily, even with no new report.
 - Supplies: "depuis" uses the local day, and the button works again after a network error. "Envoi du courriel" is gone.
@@ -37,9 +37,7 @@ Live: GitHub Pages (main) https://aeonchiron.github.io/sportheque-checklist/ · 
 - NOT checked yet: removing a special task on screen, monthly totals by hand, a real screen reader, all English text, data backup and restore, a real iPhone.
 
 ## Unfinished
-- **Netlify is behind.** The last deploy was 51402d5 (20 Dec). The 5 commits after it aren't on Netlify: 4K intro,
-  emails off, ear fix, practice tutorial, coach and training tasks. The new VAPID subject in netlify/lib/api.mjs
-  only takes effect on a Netlify deploy. Wait for the owner's go-ahead.
+- Netlify: deploy asked by the owner on 22 Dec, with the commit "Big check-up". The owner must still set a new SUPERVISOR_CODE (the old one was public).
 - The rabbit animation work is in a separate session (the owner works on it there). Don't redo it here.
 
 ## Known bugs / rough edges

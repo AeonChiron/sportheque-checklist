@@ -63,7 +63,7 @@ const MANIFEST = [{"url":"fonts/fraunces-latin-full-normal.woff2","revision":"9a
   {"url":"js/problems.js","revision":"3c78c9fb8001"},
   {"url":"js/puzzle.js","revision":"66b64ebb5f79"},
   {"url":"js/report.js","revision":"64c1b79ed61b"},
-  {"url":"js/updates.js","revision":"212020f769bc"},
+  {"url":"js/updates.js","revision":"5c84ad20a17b"},
   {"url":"manifest.webmanifest","revision":"d46c08bd92fd"},
   {"url":"media/rabbit-idle.mp4","revision":"027ceaa61062"},
   {"url":"media/rabbit-idle.webp","revision":"6a1f2c2a7b32"},
