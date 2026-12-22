@@ -534,7 +534,7 @@ export function createApi({ getStore, env, push = webPush, fetchFn = (...a) => f
       // Réseau lent : le téléphone peut renvoyer un signalement déjà reçu. Même personne, même moment, même
       // contenu = même identifiant : il n'est gardé (et annoncé) qu'une fois.
       const sentAt = Date.parse(b.at || ''), age = Date.now() - sentAt;
-      const id = age >= 0 && age < 7 * 864e5
+      const id = Math.abs(age) < 7 * 864e5
         ? sentAt.toString(36).padStart(9, '0') + sha(JSON.stringify([me.email, clean.at, clean.category, clean.location, clean.text])).slice(0, 8)
         : problemId();
       if (await problems().get(id, { type: 'json' })) return json({ id });

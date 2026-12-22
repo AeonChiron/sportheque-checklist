@@ -27,7 +27,10 @@ Live: GitHub Pages (main) https://aeonchiron.github.io/sportheque-checklist/ · 
   90-day photo cleanup runs daily, even with no new report.
 - Supplies: "depuis" uses the local day, and the button works again after a network error. "Envoi du courriel" is gone.
 - Lighter first load (two big rabbit drawings wait until needed). `dev-server.js` works on Windows.
-- NOT checked yet: supervisor flows in the browser, 4 weeks of schedule by hand, design at every size, accessibility, all English text, README.
+- Batch 2: a double tap sends one report; a report made offline during a shift goes out by itself, once, with its photo.
+  Played on a phone-size browser (real accounts, local server): start in 2 taps, check/uncheck, "Pas pu faire" + reason, photo report,
+  close mid-shift, offline finish, "Hier en bref", open a problem + photo, mark fixed. Hours change and special task: checked on the server only.
+- NOT checked yet: removing a special task on screen, weekly/monthly totals by hand, 4 weeks of schedule by hand, design at every size, accessibility, all English text, README.
 
 ## Unfinished
 - **Netlify is behind.** The last deploy was 51402d5 (20 Dec). The 5 commits after it aren't on Netlify: 4K intro,

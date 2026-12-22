@@ -2647,7 +2647,10 @@ function openFlag({ where = '', urgentFirst = false, after = null } = {}) {
     for (const b of root.querySelectorAll('[data-urg]')) b.onclick = () => { urgent = b.dataset.urg === '1'; paint(); };
     text.addEventListener('input', paint);
     root.querySelector('[data-close]').onclick = () => { photos.forEach(deletePhoto); closeSheet(); };
+    let sent = false; // deux touchers rapides pendant que le panneau se ferme : un seul signalement
     saveBtn.onclick = () => {
+      if (sent) return;
+      sent = true;
       const fl = { category, location: root.querySelector('#flagWhere').value.trim(), text: text.value.trim(), at: new Date().toISOString(), photos, urgent: Boolean(pick()) };
       closeSheet();
       if (state) {
@@ -2682,6 +2685,7 @@ function flagMailLine(fl, i) {
 async function submitProblem(fl, s = state) {
   if (prefs.simShift || prefs.simNew) { toast(t('simulationLocal')); return; }
   sfx(fl.urgent ? 'urgent' : 'flag');
+  if ([...sending].some((x) => x !== fl && x.at === fl.at)) return; // déjà en train de partir (deux « retour du réseau » de suite)
   if (sending.has(fl) || !flagNeedsWork(fl)) {
     if (!sending.has(fl)) toast(t(fl.urgent ? 'flagDemo' : s.loose ? 'flagInBoss' : 'flagNoted'));
     return;
@@ -2714,7 +2718,12 @@ async function submitProblem(fl, s = state) {
     if (!flagNeedsWork(fl)) (fl.photos || []).forEach(deletePhoto);
   }
 }
-const retryLoose = () => readLoose().forEach(({ fl, ctx }) => { if (!fl.uid || fl.uid === session.user?.uid) submitProblem(fl, ctx); });
+const retryLoose = () => {
+  const mine = (fl) => !fl.uid || fl.uid === session.user?.uid;
+  readLoose().forEach(({ fl, ctx }) => { if (mine(fl)) submitProblem(fl, ctx); });
+  // Un signalement fait hors réseau pendant le quart part aussi tout seul, sans attendre la fin du quart.
+  if (state) for (const fl of state.flags || []) if (flagNeedsWork(fl) && mine(fl)) submitProblem(fl, state);
+};
 // Audit (19 déc.) : à la fin du quart, un signalement pas encore parti (pas de réseau) ne se perd plus :
 // il passe dans la file des signalements « hors quart » (renvoyée toute seule), avec ses photos.
 // Ceux en train de partir s'y rangent eux-mêmes à la fin de l'envoi (s.loose).
