@@ -4529,3 +4529,9 @@ html.intro #auth .pool-fict { animation: in-soft .9s cubic-bezier(.16, 1, .3, 1)
 /* Téléphone : pas de flou plein écran sur la vidéo à la sortie de l'intro (Safari sur iPhone peut
    saccader ou recharger l'onglet). Le fondu et le recul restent; l'ordinateur garde le flou. */
 @media (pointer: coarse) and (max-width: 900px) { .intro-film.out { filter: saturate(1.2); } }
+/* L'oreille du lapin sur « Commencer » était coupée à droite (propriétaire, 22 déc., écran d'ordi) :
+   la boîte qui défile coupait tout ce qui dépasse. Écran large : 40 px de plus de chaque côté, les
+   boutons et le texte gardent exactement leur taille et leur place. */
+@media (min-width: 760px) {
+  #auth .pool-ui { max-width: 720px; padding-left: calc(var(--gutter-l) + 40px); padding-right: calc(var(--gutter-r) + 40px); }
+}
