@@ -110,16 +110,14 @@ function generate(today) {
       board[date] = [...(board[date] || []), rec];
     }
   }
-  // Ce qui s'en vient : quelques tâches et un changement d'horaire, comme dans la vraie vie.
+  // Ce qui s'en vient (propriétaire, 22 déc.) : presque aucune tâche spéciale, pour voir comment le vrai système
+  // répartit les tâches du gym. Une seule, pour Félix, à son premier quart dans 9 jours ou plus.
   const seeded = new Date(Date.now() - 864e5).toISOString(); // d'hier : les exercices de la formation ne comptent que ce qu'on fait soi-même
-  const tasks = [
-    { id: 'f1', date: addDays(today, 1), title: 'Laver les vitres de l’entrée', time: '19:30', minutes: 20, who: '*', by: 'Martine', at: seeded },
-    { id: 'f2', date: today, title: 'Vérifier les extincteurs', time: '', minutes: 15, who: mailOf('Noah'), by: 'Patrick', at: seeded },
-    { id: 'f3', date: addDays(today, 2), title: 'Ranger le local d’entretien', time: '20:30', minutes: 30, who: mailOf('Félix'), by: 'Isabelle', at: seeded },
-  ];
+  const felixWeek = FICTIVE_PEOPLE.find((p) => p.name === 'Félix')?.schedule || {};
+  let f3Day = ''; for (let i = 9; i < 16 && !f3Day; i++) if (felixWeek[dow(addDays(today, i))]) f3Day = addDays(today, i);
+  const tasks = f3Day ? [{ id: 'f3', date: f3Day, title: 'Ranger le local d’entretien', time: '20:30', minutes: 30, who: mailOf('Félix'), by: 'Isabelle', at: seeded }] : [];
   const overrides = { [mailOf('Maya')]: { [addDays(today, 3)]: { start: '18:00', end: '23:00', by: 'Martine' } }, [mailOf('Zoé')]: { [addDays(today, 8)]: { off: true, conge: true, by: 'Patrick' }, [addDays(today, 9)]: { off: true, conge: true, by: 'Patrick' } } };
-  // Une tâche qui revient chaque semaine (le jour de la semaine d'aujourd'hui), pour tout le monde.
-  const repeat = [{ id: 'fr1', title: 'Désinfecter les poignées de porte', time: '', minutes: 10, who: '*', wd: dow(today), from: addDays(today, -14), until: '', skip: [], by: 'Martine', at: seeded }];
+  const repeat = []; // aucune tâche qui revient au départ; un superviseur peut en ajouter
   const ago = (n, h = '10:00') => atISO(addDays(today, -n), h);
   // Le coin des superviseurs (inventé) : quelques messages entre eux et des idées d'employés.
   const ideas = [

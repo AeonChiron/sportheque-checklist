@@ -1327,10 +1327,18 @@ function startPractice() {
   // Le texte s'écrit comme si le lapin le tapait; un toucher sur la bulle le montre en entier.
   function typeOut(el, text) {
     clearInterval(typing);
-    if (reducedMotion()) { el.textContent = text; return; }
+    if (reducedMotion()) { el.textContent = text; hush(); return; }
     let n = 0; el.textContent = ''; el.classList.add('typing');
-    typing = setInterval(() => { n += text[n] === ' ' ? 2 : 1; el.textContent = text.slice(0, n); if (n >= text.length) { clearInterval(typing); el.classList.remove('typing'); } }, 22);
+    typing = setInterval(() => { n += text[n] === ' ' ? 2 : 1; el.textContent = text.slice(0, n); if (n >= text.length) { clearInterval(typing); el.classList.remove('typing'); hush(); } }, 22);
   }
+  // Le lapin parle pendant que le texte s'écrit, puis finit sa boucle et se tait : chaque boucle finit sur l'image
+  // du début, donc rien ne saute. Le ton suit la bulle (propriétaire, 22 déc.) : 1 calme, 2 il explique, 3 joyeux.
+  // Pas de vidéo en mouvement réduit ou en économie de données.
+  const TONE = { hub: 1, idea: 2, punch: 1, open: 2, check: 1, go: 3, tasks: 2, finish: 3, send: 1, after: 1 };
+  const lean = () => reducedMotion() || navigator.connection?.saveData;
+  const coach = () => lean() ? '<img src="media/coach.jpg" alt="" draggable="false">'
+    : `<video src="media/coach-${TONE[stage] || 1}.mp4" poster="media/coach.jpg" muted playsinline autoplay loop preload="auto" disablepictureinpicture></video>`;
+  const hush = () => { const v = tip.querySelector('.pr-bun video'); if (v) v.loop = false; };
   // say(): une bulle. act = 'ok' (bouton Compris), 'next' (Suivant) ou '' (attend un geste sur la page).
   function say(el, kicker, title, text, act = '', extra = '') {
     const sig = `${kicker}|${title}|${text}|${act}`;
@@ -1338,7 +1346,7 @@ function startPractice() {
     if (sig === shown) { place(); return; }
     shown = sig;
     tip.className = 'tour-tip pr-tip';
-    tip.innerHTML = `<div class="pr-coach" aria-hidden="true"><span class="pr-bun"><img src="icons/rabbit-hello.svg" alt="" draggable="false"></span></div>
+    tip.innerHTML = `<div class="pr-coach" aria-hidden="true"><span class="pr-bun">${coach()}</span></div>
       <p class="pr-kick">${esc(kicker)}</p><h2 id="tourH">${esc(title)}</h2><p class="pr-say"></p>${extra}
       <div class="tour-btns"><button type="button" class="link" data-pr="skip">${esc(t('prSkip'))}</button>${act ? `<button type="button" class="btn primary" data-pr="${act}">${esc(t(act === 'ok' ? 'prOk' : 'tourNext'))}</button>` : ''}</div>`;
     typeOut(tip.querySelector('.pr-say'), text);
@@ -1424,7 +1432,7 @@ function startPractice() {
     if (current === 'checklist') renderChecklist();
   }
   box.addEventListener('click', (e) => {
-    const say = e.target.closest('.pr-say.typing'); if (say) { clearInterval(typing); say.classList.remove('typing'); say.textContent = shown.split('|')[2]; return; }
+    const say = e.target.closest('.pr-say.typing'); if (say) { clearInterval(typing); say.classList.remove('typing'); say.textContent = shown.split('|')[2]; hush(); return; }
     const b = e.target.closest('[data-pr]'); if (!b) return;
     const act = b.dataset.pr;
     if (act === 'skip' || act === 'end') { end(); return; }

@@ -13,6 +13,8 @@ export const UPDATES = [
         'Grand écran : le message du jour n’est plus caché par le lapin. Téléphone : les petites cartes de l’accueil gardent leur marge.',
         '**Tutoriel (Mode formation, employé)** : un vrai quart d’essai. Le lapin montre comment ouvrir une tâche et la cocher, puis l’employé fait toute sa liste; il revient pour quelques « pourquoi » importants. Terminer, envoyer, puis un tour de l’accueil. Rien n’est envoyé.',
         '**Il manque un produit** est maintenant dans Signaler (un seul bouton).',
+        'Le lapin du tutoriel parle vraiment : trois petites boucles (calme, il explique, joyeux) selon le ton de la bulle.',
+        'Mode formation : presque plus de tâches spéciales dans les horaires, pour voir comment le système répartit les tâches du gym.',
       ],
     },
     en: {
@@ -23,6 +25,8 @@ export const UPDATES = [
         'Big screens: the daily message is no longer hidden by the rabbit. Phones: the small home cards keep their margin.',
         '**Tutorial (training mode, employee)**: a real practice shift. The rabbit shows how to open a task and check it off, then the employee does the whole list; he comes back for a few important whys. End, send, then a tour of the home screen. Nothing is sent.',
         '**Running low** now lives inside Report (one button).',
+        'The tutorial rabbit really talks: three short loops (calm, explaining, cheerful) that match each bubble.',
+        'Training mode: almost no special tasks in the schedules, so you see how the system spreads the gym tasks.',
       ],
     },
   },

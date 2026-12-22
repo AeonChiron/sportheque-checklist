@@ -20,6 +20,15 @@ test('10 employés, 6 superviseurs, les 8 mascottes servent deux fois, plus un n
   assert.ok(Object.values(uses).every((n) => n === 2));
 });
 
+test('formation : aucune tâche spéciale dans les 8 prochains jours, une seule dans les 16', async () => {
+  const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const near = await F.fakeRequest(`plan?team=1&from=${day(0)}&to=${day(8)}`);
+  assert.equal(near.tasks.length, 0);
+  const far = await F.fakeRequest(`plan?team=1&from=${day(0)}&to=${day(16)}`);
+  assert.equal(far.tasks.length, 1);
+  assert.equal(far.tasks[0].who, 'felix@equipe-fictive.ca');
+});
+
 test('environ 3 mois de quarts, des signalements, et le faux serveur répond comme le vrai', async () => {
   assert.ok(F.fictiveOn());
   assert.equal(F.fictiveUser().name, 'Martine');
