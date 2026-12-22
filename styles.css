@@ -4565,3 +4565,20 @@ html.intro #auth .pool-fict { animation: in-soft .9s cubic-bezier(.16, 1, .3, 1)
    proportionnel (chaque étape a aussi sa grande carte), et les 7 jours de la semaine se partagent la largeur de l'écran. */
 .gear-btn, .theme-btn { min-width: 44px; min-height: 44px; }
 .btn.small, .seg button, .chip { min-height: 44px; }
+
+/* La barre-guide du quart d'essai : le prochain geste, toujours en mots (jamais seulement une couleur). */
+.pr-cue { position: fixed; z-index: 15; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); translate: -50% 0; width: min(440px, calc(100% - 24px)); min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 11px 16px; border: 0; border-radius: 16px; background: #123a63; color: #fff; font: 650 16px/1.3 var(--font); text-align: left; box-shadow: 0 10px 28px -10px rgba(5, 20, 40, .6); }
+.pr-cue.in-sheet { position: static; translate: none; flex: none; width: auto; margin: 8px 16px; box-shadow: none; }
+.pr-cue i { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+.pr-cue i::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #123a63; }
+.pr-cue[data-dir="down"] i::before, .pr-cue[data-dir="up"] i::before { width: 9px; height: 9px; border-radius: 0; background: none; border: solid #123a63; border-width: 0 3px 3px 0; transform: translateY(-2px) rotate(45deg); }
+.pr-cue[data-dir="up"] i::before { transform: translateY(2px) rotate(225deg); }
+.pr-cue[data-dir="down"] i { animation: pr-nudge 1.1s ease-in-out infinite; }
+@keyframes pr-nudge { 50% { transform: translateY(4px); } }
+.pr-next { outline: 3px solid #2f86d6; outline-offset: 2px; border-radius: 14px; }
+:root[data-theme="dark"] .pr-next { outline-color: #6cc0ff; }
+@media (prefers-reduced-motion: reduce) { .pr-cue i { animation: none !important; } }
+/* Le message « Annuler » se place au-dessus de la barre-guide, jamais dessus. */
+body:has(> .pr-cue) .toast { bottom: calc(170px + env(safe-area-inset-bottom)); }
+.pr-cue.in-sheet { min-height: 78px; } /* même hauteur pour chaque consigne : rien ne saute */
+@media (max-width: 360px), (max-height: 600px) { .pr-coach { display: none; } .pr-tip:not(.done) { padding: 14px 16px 10px; min-height: 0; } .pr-tip .pr-kick { display: none; } }

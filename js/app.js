@@ -1279,7 +1279,7 @@ function startTour() {
 // ---------- Le quart d'essai (Mode formation, employé) ----------
 // Propriétaire (22 déc.) : le tutoriel fait vivre un vrai quart. Au début, quelques bulles montrent
 // comment ça marche (ouvrir une tâche, la cocher); ensuite l'employé continue seul, et le lapin
-// revient seulement pour 4 « pourquoi » importants (tirés de La méthode). À la fin : Terminer, envoyer,
+// revient seulement pour 2 « pourquoi » importants (tirés de La méthode). À la fin : Terminer, envoyer,
 // puis les autres choses de l'accueil. Rien ne part : c'est le gym pour faire semblant.
 const practice = { on: false };
 function startPractice() {
@@ -1304,11 +1304,11 @@ function startPractice() {
   const isDone = (it) => Boolean(state?.tasks?.[it.id]?.done || state?.tasks?.[it.id]?.skipped);
   const nextTask = () => tasks().find((it) => !isDone(it));
   const row = (it) => it && $(`#taskList li[data-id="${CSS.escape(it.id)}"]`);
-  // Les 4 conseils : les tâches dont le « pourquoi » compte, après la première (elle sert à apprendre).
+  // 2 conseils au plus (propriétaire, 22 déc. : « simple, droit au but ») : les tâches dont le « pourquoi » compte, après la première (elle sert à apprendre).
   let tipIds = null;
-  const pickTips = () => { const list = tasks().filter((it) => it.id !== 'pointage'); tipIds = new Set(list.slice(1).filter((it) => whyOf(it)).slice(0, 4).map((it) => it.id)); };
+  const pickTips = () => { const list = tasks().filter((it) => it.id !== 'pointage'); tipIds = new Set(list.slice(1).filter((it) => whyOf(it)).slice(0, 2).map((it) => it.id)); };
   const seenTips = new Set();
-  let stage = current === 'checklist' && state?.date ? 'idea' : 'hub', target = null, typing = 0, shown = '', opened = false, hubI = 0;
+  let stage = current === 'checklist' && state?.date ? 'punch' : 'hub', target = null, typing = 0, shown = '', opened = false, hubI = 0;
   const HUB = [['#hubBody .t-flag', 'prFlag'], ['#hubBody .t-plan', 'prPlan'], ['#hubBody [data-hub="method"]', 'prMethod'], ['#hubAccount', 'prAcct']];
   function place() {
     if (!target || !target.isConnected) { hole.style.opacity = '0'; return; }
@@ -1334,7 +1334,7 @@ function startPractice() {
   // Le lapin parle pendant que le texte s'écrit, puis finit sa boucle et se tait : chaque boucle finit sur l'image
   // du début, donc rien ne saute. Le ton suit la bulle (propriétaire, 22 déc.) : 1 calme, 2 il explique, 3 joyeux.
   // Pas de vidéo en mouvement réduit ou en économie de données.
-  const TONE = { hub: 1, idea: 2, punch: 1, open: 2, check: 1, go: 3, tasks: 2, finish: 3, send: 1, after: 1 };
+  const TONE = { hub: 1, punch: 1, open: 2, check: 1, go: 3, tasks: 2, finish: 3, send: 1, after: 1 };
   const lean = () => reducedMotion() || navigator.connection?.saveData;
   const coach = () => lean() ? '<img src="media/coach.jpg" alt="" draggable="false">'
     : `<video src="media/coach-${TONE[stage] || 1}.mp4" poster="media/coach.jpg" muted playsinline autoplay loop preload="auto" disablepictureinpicture></video>`;
@@ -1342,9 +1342,12 @@ function startPractice() {
   // say(): une bulle. act = 'ok' (bouton Compris), 'next' (Suivant) ou '' (attend un geste sur la page).
   function say(el, kicker, title, text, act = '', extra = '') {
     const sig = `${kicker}|${title}|${text}|${act}`;
+    noCue();
     target = el; box.classList.remove('hide'); box.classList.toggle('free', !act);
     if (sig === shown) { place(); return; }
     shown = sig;
+    // Le geste demandé doit être à l'écran : on y va avant de le montrer.
+    if (el && !act && !sheetOpen()) { const q = el.getBoundingClientRect(); if (q.top < 90 || q.bottom > innerHeight - 90) el.scrollIntoView({ block: 'center' }); }
     tip.className = 'tour-tip pr-tip';
     tip.innerHTML = `<div class="pr-coach" aria-hidden="true"><span class="pr-bun">${coach()}</span></div>
       <p class="pr-kick">${esc(kicker)}</p><h2 id="tourH">${esc(title)}</h2><p class="pr-say"></p>${extra}
@@ -1354,22 +1357,66 @@ function startPractice() {
     sfx('step');
   }
   const quiet = () => { target = null; shown = ''; box.classList.add('hide'); };
+  // La barre-guide (propriétaire, 22 déc. : « très clair quand défiler, et toucher les boutons des étapes »).
+  // Une seule consigne à la fois : le prochain geste. S'il est hors de l'écran, elle dit de défiler (et un
+  // toucher sur la barre y va). Dans une feuille, elle a sa propre place au-dessus des boutons : rien de caché.
+  const cueEl = document.createElement('button');
+  cueEl.type = 'button'; cueEl.className = 'pr-cue';
+  cueEl.innerHTML = '<i aria-hidden="true"></i><span role="status"></span>';
+  let cueTo = null;
+  cueEl.addEventListener('click', () => cueTo?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }));
+  const mark = (el) => { for (const o of document.querySelectorAll('.pr-next')) if (o !== el) o.classList.remove('pr-next'); el?.classList.add('pr-next'); };
+  const noCue = () => { cueTo = null; mark(null); cueEl.remove(); };
+  function cue(el, inView, below, above) {
+    const sheet = sheetOpen(), home = sheet ? $('#sheet') : document.body;
+    if (cueEl.parentElement !== home) { if (sheet) home.insertBefore(cueEl, $('#sheetFoot')); else home.append(cueEl); }
+    cueEl.classList.toggle('in-sheet', sheet);
+    let dir = '';
+    if (el) {
+      const q = el.getBoundingClientRect();
+      const top = sheet ? $('#sheetBody').getBoundingClientRect().top : ($('#checklist .topbar')?.getBoundingClientRect().bottom || 0);
+      const bottom = sheet ? $('#sheetBody').getBoundingClientRect().bottom : cueEl.getBoundingClientRect().top;
+      const need = Math.min(q.height, (bottom - top) * 0.6); // le bouton doit être vu en entier (ou presque, s'il est très grand)
+      dir = q.top + need > bottom + 4 ? 'down' : q.bottom - need < top - 4 ? 'up' : '';
+    }
+    cueTo = el; mark(el);
+    cueEl.dataset.dir = dir;
+    const text = dir === 'down' ? below : dir === 'up' ? above : inView, sp = cueEl.querySelector('span');
+    if (sp.textContent !== text) sp.textContent = text;
+  }
+  function cueSheet() {
+    const root = $('#sheetBody'), save = $('#flagSave');
+    if (save) { // le formulaire « Signaler »
+      const cat = root.querySelector('[data-cat]'), picked = root.querySelector('[data-cat][aria-pressed="true"]');
+      if (!picked) return cue(cat, t('prCueCat'), t('prCueCat'), t('prCueCat'));
+      return cue(save, ...Array(3).fill(t(save.disabled ? 'prCueText' : 'prCueSave', save.textContent.trim())));
+    }
+    const steps = [...root.querySelectorAll('[data-step]')], reasons = root.querySelector('.reasons');
+    if (reasons) {
+      if (reasons.querySelector('[aria-pressed="true"]')) return cue(null, t('prCueClose'));
+      return cue(reasons, t('prCueReason'), t('prCueReasonDown'), t('prCueReasonDown'));
+    }
+    if (!steps.length) return noCue();
+    const i = steps.findIndex((b) => b.getAttribute('aria-pressed') !== 'true');
+    if (i < 0) { if ($('.fx-stage')) return noCue(); return cue(null, t('prCueClose')); } // la petite scène de fin joue : elle ferme toute seule
+    return cue(steps[i], t('prCueStep', i + 1, steps.length), t('prCueStepDown', i + 1), t('prCueStepUp', i + 1));
+  }
+  const cueList = (nx) => cue(row(nx), t('prCueNext', nx.title), t('prCueNextDown', nx.title), t('prCueNextUp', nx.title));
   const bar = () => { const all = tasks(), n = all.filter(isDone).length; return all.length ? `<div class="pr-bar" aria-hidden="true"><i style="width:${Math.round((100 * n) / all.length)}%"></i></div><p class="pr-count num">${esc(t('prCount', n, all.length))}</p>` : ''; };
   function tick() {
     if (!box.isConnected) return;
     if (!FICTIVE) { end(); return; }
-    if (sheetOpen()) { if (stage === 'open') opened = true; quiet(); return; } // un panneau ouvert : le lapin attend
-    if ($('#momentAllDone')?.classList.contains('on')) return quiet(); // le bravo « tout est coché » d'abord
+    if (sheetOpen()) { if (stage === 'open') opened = true; quiet(); cueSheet(); return; } // un panneau ouvert : la barre-guide prend le relais
+    if ($('#momentAllDone')?.classList.contains('on')) { noCue(); return quiet(); } // le bravo « tout est coché » d'abord
     if (stage === 'hub') {
-      if (current === 'checklist' && state?.date) { stage = 'idea'; return tick(); }
-      if (current !== 'hub') return quiet();
+      if (current === 'checklist' && state?.date) { stage = 'punch'; return tick(); }
+      if (current !== 'hub') { noCue(); return quiet(); }
       const el = $('#hbMain [data-hub="start"]') || $('#hbMain');
       return say(el, t('prKickStart'), t('prHubT'), t('prHub'));
     }
-    if (['idea', 'punch', 'open', 'check', 'go', 'tasks'].includes(stage) && current !== 'checklist') return quiet(); // il est sorti de sa liste : on attend qu'il revienne
+    if (['punch', 'open', 'check', 'go', 'tasks'].includes(stage) && current !== 'checklist') { noCue(); return quiet(); } // il est sorti de sa liste : on attend qu'il revienne
     if (!tipIds && state?.date) pickTips();
     const nx = nextTask();
-    if (stage === 'idea') return say($('#taskList') ? $('.list-head') : null, t('prKickStart'), t('prIdeaT'), t('prIdea'), 'next');
     if (stage === 'punch') {
       const p = tasks().find((it) => it.id === 'pointage');
       if (!p || isDone(p)) { stage = 'open'; return tick(); }
@@ -1377,7 +1424,7 @@ function startPractice() {
     }
     if (stage === 'open') {
       if (!nx) { stage = 'finish'; return tick(); }
-      check.first = nx.id;
+      if (!opened) check.first = nx.id; // la tâche ouverte, même si ses étapes l'ont déjà cochée
       if (opened) { stage = 'check'; return tick(); }
       return say(row(nx)?.querySelector('.task-main'), t('prKickStart'), t('prOpenT'), t('prOpen', nx.title));
     }
@@ -1393,20 +1440,20 @@ function startPractice() {
         const el = row(nx); if (el && !el.dataset.prSeen) { el.dataset.prSeen = '1'; el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); }
         return say(el, t('prKickWhy'), nx.title, whyOf(nx).replace(/\*\*/g, ''), 'ok', bar());
       }
-      return quiet();
+      quiet(); return cueList(nx);
     }
     if (stage === 'finish') {
       if (current === 'finish') { stage = 'send'; return tick(); }
-      if (current !== 'checklist') return quiet();
+      if (current !== 'checklist') { noCue(); return quiet(); }
       return say($('#finishBtn'), t('prKickEnd'), t('prFinishT'), t('prFinish', t('finishReady').replace(/^✓\s*/, '')));
     }
     if (stage === 'send') {
       if (current === 'sent' || (current === 'hub' && hist.recent?.length)) { stage = 'after'; return tick(); }
-      if (current !== 'finish') return quiet();
+      if (current !== 'finish') { noCue(); return quiet(); }
       return say($('#sendBtn'), t('prKickEnd'), t('prSendT'), t('prSend', t('saveShift')));
     }
     if (stage === 'after') {
-      if (current !== 'hub') return quiet();
+      if (current !== 'hub') { noCue(); return quiet(); }
       while (hubI < HUB.length && !($(HUB[hubI][0])?.offsetParent)) hubI += 1;
       if (hubI >= HUB.length) { stage = 'done'; return tick(); }
       const [sel, k] = HUB[hubI];
@@ -1425,7 +1472,7 @@ function startPractice() {
   }
   const check = {};
   function end() {
-    practice.on = false; clearInterval(loop); clearInterval(typing);
+    practice.on = false; noCue(); clearInterval(loop); clearInterval(typing);
     box.classList.remove('on'); setTimeout(() => box.remove(), 300);
     removeEventListener('resize', place); removeEventListener('scroll', onScroll, true);
     for (const el of document.querySelectorAll('[data-pr-seen]')) delete el.dataset.prSeen;
@@ -1436,15 +1483,14 @@ function startPractice() {
     const b = e.target.closest('[data-pr]'); if (!b) return;
     const act = b.dataset.pr;
     if (act === 'skip' || act === 'end') { end(); return; }
-    if (stage === 'idea') stage = 'punch';
-    else if (stage === 'go') stage = 'tasks';
+    if (stage === 'go') stage = 'tasks';
     else if (stage === 'tasks') { const nx = nextTask(); if (nx) seenTips.add(nx.id); }
     else if (stage === 'after') hubI += 1;
     shown = ''; tick();
   });
   box.addEventListener('keydown', (e) => { if (e.key === 'Escape') end(); });
   let scrollRaf = 0;
-  const onScroll = () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; if (box.isConnected) place(); }); };
+  const onScroll = () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; if (box.isConnected) { place(); if (cueEl.isConnected) tick(); } }); };
   addEventListener('resize', place); addEventListener('scroll', onScroll, { capture: true, passive: true });
   const loop = setInterval(tick, 350);
   requestAnimationFrame(() => { box.classList.add('on'); tick(); });

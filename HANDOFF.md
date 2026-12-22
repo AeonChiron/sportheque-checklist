@@ -36,6 +36,10 @@ Live: GitHub Pages (main) https://aeonchiron.github.io/sportheque-checklist/ · 
 - Batch 4: contrast fixed (axe: 0 on 6 screens per role, light/dark), README rewritten, GUIDE-SUPERVISEUR.md added (owner must fill in 3 blanks).
 - NOT checked yet: removing a special task on screen, monthly totals by hand, a real screen reader, all English text, data backup and restore, a real iPhone.
 
+## Tutorial, simpler (22 Dec)
+- Practice shift: start, clock in, open a task, tap its steps, keep going; 2 "why" tips at most (owner's choice, replaces the "about 4" ask).
+- Guide bar (`cue()` in startPractice): always names the next tap, or says to scroll down/up; a tap on it scrolls there. Works in task sheets and in Signaler.
+
 ## Unfinished
 - Netlify: deploy asked by the owner on 22 Dec, with the commit "Big check-up". The owner must still set a new SUPERVISOR_CODE (the old one was public).
 - The rabbit animation work is in a separate session (the owner works on it there). Don't redo it here.
@@ -46,5 +50,4 @@ Live: GitHub Pages (main) https://aeonchiron.github.io/sportheque-checklist/ · 
 - The owner's old email is still in git history (the repo is public). Rewriting history needs his OK.
 
 ## Asked by the owner, not done yet
-- About 4 "why" tips in the practice shift: only 3 show up today (the 4th task's "why" is filtered out).
 - The cheerful talking loop on the final bravo: that bubble still shows the cheering-rabbit drawing.
