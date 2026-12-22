@@ -171,7 +171,7 @@ input[type="time"], input[type="date"] { font-family: var(--display); font-weigh
 textarea { resize: vertical; line-height: 1.4; }
 
 .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--sunk); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
-.segmented button { border: 0; background: transparent; border-radius: 8px; padding: 8px 10px; font-weight: 650; font-size: 15px; color: var(--muted); min-height: 42px; transition: background .2s, color .2s, box-shadow .2s; }
+.segmented button { border: 0; background: transparent; border-radius: 8px; padding: 8px 10px; font-weight: 650; font-size: 15px; color: var(--muted); min-height: 44px; transition: background .2s, color .2s, box-shadow .2s; }
 .segmented button[aria-checked="true"], .segmented button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .14); }
 .segmented.tiny button { min-height: 34px; padding: 5px 10px; font-size: 13px; }
 #supervisorPick button { font-family: var(--display); font-size: 18px; font-weight: 600; letter-spacing: .02em; }
@@ -211,7 +211,7 @@ textarea { resize: vertical; line-height: 1.4; }
 .btn.big { width: 100%; font-size: 17px; min-height: 54px; }
 .btn.ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
 .btn.flag { background: var(--bad-soft); color: var(--bad); }
-.btn.small { min-height: 42px; padding: 8px 12px; font-size: 14px; border-radius: 12px; }
+.btn.small { min-height: 44px; padding: 8px 12px; font-size: 14px; border-radius: 12px; }
 .btn[disabled] { opacity: .45; box-shadow: none; }
 .overview-link { display: flex; align-items: center; justify-content: center; gap: 9px; }
 .overview-link svg { width: 20px; height: 20px; flex: none; }
@@ -434,7 +434,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: var(--safe
 .status-row .btn.on-done { background: var(--ok); color: #fff; border-color: var(--ok); }
 .status-row .btn.on-skip { background: var(--bad); color: #fff; border-color: var(--bad); }
 .reasons { display: flex; flex-wrap: wrap; gap: 8px; }
-.reasons button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 500; min-height: 42px; transition: background .2s, border-color .2s, color .2s; }
+.reasons button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 500; min-height: 44px; transition: background .2s, border-color .2s, color .2s; }
 .reasons button[aria-pressed="true"] { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
 .reasons.cat button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand); color: var(--brand-ink); }
 .sheet .field { margin: 0; }
@@ -1017,7 +1017,7 @@ html[data-nav="back"]::view-transition-new(root) { animation-name: vt-in-back; }
 
 /* Boutons du haut avec leur nom (Aperçu, Menu). */
 .pill-btn {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 13px 0 11px;
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 13px 0 11px;
   border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px;
   font-weight: 650; font-size: 15px; box-shadow: var(--edge); transition: transform .15s var(--ease), background .2s;
 }
@@ -1407,7 +1407,7 @@ html[data-nav="theme"]::view-transition-new(root) { animation: theme-reveal .7s 
 .hint, .section-note { font-size: 15px; }
 .fineprint { font-size: 13px; }
 .lang-switch button { min-height: 40px; font-size: 13px; }
-.segmented.tiny button { min-height: 42px; font-size: 14px; }
+.segmented.tiny button { min-height: 44px; font-size: 14px; }
 .check-line input[type="checkbox"] { width: 26px; height: 26px; }
 .stat span, .ap-stats span { font-size: 14px; }
 .live, .tag.note { color: var(--link); }
@@ -1946,7 +1946,7 @@ h1, h2 { font-family: var(--serif); font-weight: 750; font-variation-settings: '
 .quick-bar .theme-btn svg { width: 22px; height: 22px; }
 .quick-bar .lang-switch { padding: 3px; }
 .quick-bar .lang-switch button { min-height: 34px; min-width: 0; padding: 6px 12px; font-size: 12px; }
-.quick-bar .quick-btn { min-height: 42px; font-size: 14px; }
+.quick-bar .quick-btn { min-height: 44px; font-size: 14px; }
 #checklist > .topbar { top: calc(var(--safe-t) - var(--tb-skip, 0px)); }
 #checklist > .topbar .quick-bar { margin: 10px 0 2px; }
 /* Vue 3D : toujours sombre, même en mode clair. */
@@ -4559,3 +4559,8 @@ html.intro #auth .pool-fict { animation: in-soft .9s cubic-bezier(.16, 1, .3, 1)
 .pr-count { margin: 0; font-size: 13px; color: var(--muted); }
 @media (max-width: 360px) { .pr-tip:not(.done) { padding-left: 18px; padding-top: 82px; } .pr-coach { left: 50%; translate: -50% 0; } }
 @media (prefers-reduced-motion: reduce) { .pr-say.typing::after { animation: none; } }
+
+/* Cibles tactiles : 44 px au moins partout (vérification du 22 déc.). La barre du jour de La méthode reste un repère
+   proportionnel (chaque étape a aussi sa grande carte), et les 7 jours de la semaine se partagent la largeur de l'écran. */
+.gear-btn, .theme-btn { min-width: 44px; min-height: 44px; }
+.btn.small, .seg button, .chip { min-height: 44px; }

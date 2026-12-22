@@ -30,7 +30,10 @@ Live: GitHub Pages (main) https://aeonchiron.github.io/sportheque-checklist/ · 
 - Batch 2: a double tap sends one report; a report made offline during a shift goes out by itself, once, with its photo.
   Played on a phone-size browser (real accounts, local server): start in 2 taps, check/uncheck, "Pas pu faire" + reason, photo report,
   close mid-shift, offline finish, "Hier en bref", open a problem + photo, mark fixed. Hours change and special task: checked on the server only.
-- NOT checked yet: removing a special task on screen, weekly/monthly totals by hand, 4 weeks of schedule by hand, design at every size, accessibility, all English text, README.
+- Batch 3: buttons are at least 44 px high (exceptions: the 7 week-day columns on a 320 px phone, the proportional day bar in La méthode).
+  Checked: 28 days of zones and weekly tasks against js/manual.js, 5,520 odd-hour plans (time changes, New Year), holidays, "Hier en bref" by hand (4 shifts, 96 %),
+  and 9 screens at 320, 430, 820 and 1440 px, light/dark, FR/EN: nothing cut off, no page errors. A shift of about 11 h or more gets one meal only.
+- NOT checked yet: removing a special task on screen, monthly totals by hand, larger text, keyboard and screen reader, all English text, README, handover to Daniel, a real iPhone.
 
 ## Unfinished
 - **Netlify is behind.** The last deploy was 51402d5 (20 Dec). The 5 commits after it aren't on Netlify: 4K intro,

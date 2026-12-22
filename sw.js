@@ -71,7 +71,7 @@ const MANIFEST = [{"url":"fonts/fraunces-latin-full-normal.woff2","revision":"9a
   {"url":"media/rabbit-scrub.mp4","revision":"339c6fa3e757"},
   {"url":"media/rabbit-scrub.webp","revision":"dd080fa84bf8"},
   {"url":"media/smudge-dust.webp","revision":"25d8f723e361"},
-  {"url":"styles.css","revision":"3040feb9a816"},
+  {"url":"styles.css","revision":"b4d7ebf5d5d4"},
   {"url":"vendor/auto-animate/index.js","revision":"ff3ed293e583"},
   {"url":"vendor/idb-keyval/index.js","revision":"e167d80cbf99"},
   {"url":"vendor/ios-haptics/index.js","revision":"086cbbd279e7"},
