@@ -81,7 +81,12 @@ export const CONFIG = {
   // aux superviseurs connectés). Service gratuit FormSubmit, sans compte ni
   // clé : le destinataire active l'adresse une seule fois en cliquant le lien
   // du premier courriel. Période de test : tout va à l'adresse de test.
-  reportTo: 'thealchemicalseed@gmail.com',
+  // Propriétaire (22 déc.) : PAS de courriels pour l'instant. Les employés écrivent aux superviseurs
+  // dans l'app (Signaler, idées) : ça arrive dans l'Espace superviseur, et un problème urgent envoie
+  // une alerte sur le téléphone des superviseurs qui ont activé les avis. Pour remettre les courriels :
+  // emailAlerts: true, une adresse dans reportTo (ou dans supervisors), et revoir privMore/finishReportSub.
+  emailAlerts: false,
+  reportTo: '',
 
   // Le serveur du site (fonction Netlify) : comptes, historique, signalements.
   // Sur GitHub Pages, il n'existe pas : le site fonctionne sans comptes et

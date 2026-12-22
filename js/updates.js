@@ -3,6 +3,26 @@
 // grosse mise à jour; les avis de l'admin (serveur + courriel) guident la suivante.
 export const UPDATES = [
   {
+    id: '2026-12-22-intro-nette',
+    date: '2026-12-22',
+    fr: {
+      title: 'Intro en haute définition, pas de courriels',
+      items: [
+        '**Intro** : les 4 vidéos du lapin sont maintenant nettes (agrandies en 4K). Chaque écran reçoit la bonne taille : un téléphone ne télécharge jamais la plus lourde. Sur un téléphone debout, le lapin reste dans l’image, oreilles comprises.',
+        '**Signaler** : plus de courriels pour l’instant. Tout ce qu’un employé signale va dans l’Espace superviseur; un problème urgent passe en haut de la liste, avec une alerte sur le téléphone des superviseurs qui ont activé les avis.',
+        'Grand écran : le message du jour n’est plus caché par le lapin. Téléphone : les petites cartes de l’accueil gardent leur marge.',
+      ],
+    },
+    en: {
+      title: 'HD intro, no emails',
+      items: [
+        '**Intro**: the 4 rabbit videos are now sharp (upscaled to 4K). Each screen gets the right size: a phone never downloads the heaviest one. On an upright phone the rabbit stays in frame, ears included.',
+        '**Report**: no emails for now. Everything an employee reports goes to the supervisor area; an urgent problem goes to the top of the list, with an alert on the phone of supervisors who turned on notifications.',
+        'Big screens: the daily message is no longer hidden by the rabbit. Phones: the small home cards keep their margin.',
+      ],
+    },
+  },
+  {
     id: '2026-12-20-lapin-bouton',
     date: '2026-12-20',
     fr: {

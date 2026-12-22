@@ -3166,6 +3166,9 @@ details.mt-card > summary:active { background: var(--sunk); }
 /* Grand écran (ordinateur, 27 po) : le titre, les boutons du haut et le grand bouton grandissent aussi. */
 @media (min-width: 1300px) and (min-height: 850px) {
   #auth .pool-head, #auth .pool-bottom, #auth .pool-top { zoom: 1.45; }
+  /* Le lapin debout sur « Commencer » cachait la fin du message du jour (22 déc.) : la bulle reste à
+     gauche de son oreille. */
+  #auth:not(.inside) .pool-bottom .pool-cheer { max-width: calc(100% - 184px); }
 }
 @media (min-width: 1900px) and (min-height: 1200px) {
   #auth .pool-head, #auth .pool-bottom, #auth .pool-top { zoom: 1.75; }
@@ -4520,3 +4523,9 @@ html.intro #auth .pool-fict { animation: in-soft .9s cubic-bezier(.16, 1, .3, 1)
 .cta-bunny canvas, .cta-bunny img { display: block; width: 100%; height: 100%; }
 #auth.inside .cta-bunny, #auth.inside .cta-smudge, #auth.inside .cta-stars, #auth.inside .cta-shine { display: none; }
 @media (prefers-reduced-motion: reduce) { .cta-shine::before, .pool-cta.gleam .wb-go, .pool-cta.gleam .cta-stars i { animation: none !important; } .cta-smudge { display: none; } }
+/* Accueil, téléphone : « thermostats » dépassait de 6 px dans le bord de sa carte (22 déc.) : l'icône
+   rapetisse un peu, le mot entre. */
+@media (max-width: 430px) { .hg-fact { gap: 8px; } .hg-fact .hb-ico { width: 30px; height: 30px; border-radius: 10px; } .hg-fact .hb-ico svg { width: 17px; height: 17px; } }
+/* Téléphone : pas de flou plein écran sur la vidéo à la sortie de l'intro (Safari sur iPhone peut
+   saccader ou recharger l'onglet). Le fondu et le recul restent; l'ordinateur garde le flou. */
+@media (pointer: coarse) and (max-width: 900px) { .intro-film.out { filter: saturate(1.2); } }

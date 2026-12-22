@@ -2416,7 +2416,7 @@ function openFlag({ where = '', urgentFirst = false, after = null } = {}) {
       ${photoFieldHtml()}
       <div class="field"><span id="flagUrgQ">${esc(t('urgentQ', sup))}</span>
         <div class="urgency" role="radiogroup">
-          <button type="button" role="radio" data-urg="1" aria-checked="false"><b>${t('urgentYes')}</b><small id="flagUrgSub">${esc(t('urgentYesSub', sup))}</small></button>
+          <button type="button" role="radio" data-urg="1" aria-checked="false"><b>${t('urgentYes')}</b><small id="flagUrgSub">${esc(t(mailOn() ? 'urgentYesSub' : 'urgentYesPush', sup))}</small></button>
           <button type="button" role="radio" data-urg="0" aria-checked="false"><b>${t('urgentNo')}</b><small>${esc(t(accounts() ? 'urgentNoSubBoss' : 'urgentNoSub'))}</small></button>
         </div>
       </div>
@@ -2431,7 +2431,7 @@ function openFlag({ where = '', urgentFirst = false, after = null } = {}) {
       const u = pick();
       const sup = alertNames(); // la liste peut arriver du serveur après l'ouverture
       root.querySelector('#flagUrgQ').textContent = t('urgentQ', sup);
-      root.querySelector('#flagUrgSub').textContent = t('urgentYesSub', sup);
+      root.querySelector('#flagUrgSub').textContent = t(mailOn() ? 'urgentYesSub' : 'urgentYesPush', sup);
       for (const b of root.querySelectorAll('[data-urg]')) b.setAttribute('aria-checked', String(u !== null && (b.dataset.urg === '1') === u));
       const needText = category === 'autre' || category === 'app';
       root.querySelector('#flagWhatLabel').textContent = t(category === 'app' ? 'appWhat' : needText ? 'whatNeeded' : 'whatOpt');
@@ -2489,13 +2489,15 @@ function openFlag({ where = '', urgentFirst = false, after = null } = {}) {
 
 // Où en est le signalement : envoyé aux superviseurs? courriel parti?
 const sending = new Set(); // un Set (pas WeakSet) : la fin du quart garde les photos de ceux en train de partir
-const flagNeedsWork = (fl) => (accounts() && !fl.id) || (fl.urgent && !fl.emailed && session.mode !== 'demo' && !FICTIVE);
+const mailOn = () => Boolean(CONFIG.emailAlerts); // propriétaire (22 déc.) : pas de courriels pour l'instant
+const flagNeedsWork = (fl) => (accounts() && !fl.id) || (mailOn() && fl.urgent && !fl.emailed && session.mode !== 'demo' && !FICTIVE);
 function flagMailLine(fl, i) {
   const sup = alertNames();
   if (sending.has(fl)) return `<span class="mail-line">${ICON.mail}${esc(t('flagSending'))}</span>`;
   if (flagNeedsWork(fl)) {
     return `<span class="mail-line bad">${ICON.mail}${esc(t(accounts() && !fl.id ? 'flagNotSaved' : 'flagMailFail'))} <button type="button" class="link" data-retry-flag="${i}">${t('retryMail')}</button></span>`;
   }
+  if (fl.urgent && !mailOn()) return accounts() ? `<span class="mail-line ok">${esc(t('flagInBoss'))}</span>` : '';
   if (fl.urgent) return `<span class="mail-line ok">${ICON.mail}${esc(FICTIVE ? t('flagTrain') : session.mode === 'demo' ? t('flagDemo') : t('flagSent', sup))}</span>`;
   return accounts() ? `<span class="mail-line ok">${esc(t('flagInBoss'))}</span>` : '';
 }
@@ -2515,12 +2517,12 @@ async function submitProblem(fl, s = state) {
       fl.id = await createProblem({ category: fl.category, location: fl.location, text: fl.text, urgent: fl.urgent, at: fl.at, shiftDate: s.date, shift: s.shift }, blobs);
       if (state === s) save();
     }
-    if (fl.urgent && !fl.emailed && session.mode !== 'demo' && !FICTIVE) { // la formation n'envoie jamais de vrai courriel (ronde 9 : ça partait)
+    if (mailOn() && fl.urgent && !fl.emailed && session.mode !== 'demo' && !FICTIVE) { // la formation n'envoie jamais de vrai courriel (ronde 9 : ça partait)
       await sendFlagEmail(fl, s);
       fl.emailed = true;
     }
     // Annuler : le signalement disparaît (le courriel urgent déjà parti, lui, ne revient pas).
-    toast(fl.urgent ? (FICTIVE ? t('flagTrain') : session.mode === 'demo' ? t('flagDemo') : t('flagSent', alertNames())) : t(s.loose ? 'flagInBoss' : 'flagNoted'), 'ok', fl.id ? () => undoFlag(fl, s) : null);
+    toast(fl.urgent && mailOn() ? (FICTIVE ? t('flagTrain') : session.mode === 'demo' ? t('flagDemo') : t('flagSent', alertNames())) : t(s.loose ? 'flagInBoss' : 'flagNoted'), 'ok', fl.id ? () => undoFlag(fl, s) : null);
   } catch {
     toast(t(s.loose ? 'flagLater' : accounts() && !fl.id ? 'flagNotSaved' : 'flagMailFail'), 'bad');
   }
@@ -3059,7 +3061,7 @@ function openReview(r, opts = {}) {
   // Propriétaire : chacun corrige les cases de SON quart pendant 12 h; un superviseur, n'importe quel quart, sans limite; l'admin, tout.
   const canEdit = Boolean(r.src) && opts.from === 'history' && (adminPowers() || isBoss() || ownFixable(r.src));
   const attention = [
-    ...r.flags.map((fl) => `<li class="rv-flag"><span class="rv-mark">${ICON.flag}</span><span class="rv-main"><span class="rv-title">${esc(fl.category)}${fl.location ? ` · ${esc(fl.location)}` : ''}</span>${fl.text ? `<span class="rv-quote">« ${esc(fl.text)} »</span>` : ''}${fl.photos?.length ? `<span class="rv-meta">${ICON.clip}${esc(fl.photos.join(', '))}</span>` : ''}${fl.emailed ? `<span class="rv-meta">${ICON.mail}${esc(t('flagEmailed'))}</span>` : fl.urgent ? `<span class="rv-meta">${esc(t('urgentShort'))}</span>` : ''}${fl.id && isBoss() ? `<button type="button" class="link rv-open" data-go="problem" data-id="${esc(fl.id)}">${esc(t('openProblem'))}</button>` : ''}</span><span class="rv-time num">${esc(fl.at)}</span></li>`),
+    ...r.flags.map((fl) => `<li class="rv-flag"><span class="rv-mark">${ICON.flag}</span><span class="rv-main"><span class="rv-title">${esc(fl.category)}${fl.location ? ` · ${esc(fl.location)}` : ''}</span>${fl.text ? `<span class="rv-quote">« ${esc(fl.text)} »</span>` : ''}${fl.photos?.length ? `<span class="rv-meta">${ICON.clip}${esc(fl.photos.join(', '))}</span>` : ''}${fl.emailed ? `<span class="rv-meta">${ICON.mail}${esc(t('flagEmailed'))}</span>` : fl.urgent ? `<span class="rv-meta">${esc(t(mailOn() ? 'urgentShort' : 'urgentTag'))}</span>` : ''}${fl.id && isBoss() ? `<button type="button" class="link rv-open" data-go="problem" data-id="${esc(fl.id)}">${esc(t('openProblem'))}</button>` : ''}</span><span class="rv-time num">${esc(fl.at)}</span></li>`),
     ...notDone.map(row),
     ...unchecked.map(row),
   ];
@@ -5321,7 +5323,7 @@ function renderBoss({ animate = true } = {}) {
       <span class="pb-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg></span>
       <span class="rp-main"><b>${esc(t('posterCard'))}</b><span class="hi-meta">${esc(t('posterCardSub'))}</span></span>${CHEV_R}
     </button>
-    <div class="panel alerts-row">${switchRow('bAlerts', t('alertsMe'), Boolean(session.user?.alerts))}<p class="section-note">${esc(t('alertsMeSub', alertNames()))}</p></div>
+    ${mailOn() ? `<div class="panel alerts-row">${switchRow('bAlerts', t('alertsMe'), Boolean(session.user?.alerts))}<p class="section-note">${esc(t('alertsMeSub', alertNames()))}</p></div>` : ''}
     </div>`;
 }
 
@@ -6118,7 +6120,7 @@ async function sendAdminFeedback() {
   const btn = $('#admSend'); btn.disabled = true;
   let ok = false;
   try { await request('feedback', { method: 'POST', body: fb }); ok = true; } catch { /* le courriel suffit */ }
-  try { // aussi par courriel (Claude le lit dans ta boîte), même sans serveur à jour
+  if (CONFIG.reportTo) try { // aussi par courriel (Claude le lit dans ta boîte), même sans serveur à jour
     const fd = new FormData();
     fd.append('_subject', `[Sporthèque] Avis admin — ${up.fr.title}`);
     fd.append('_template', 'table'); fd.append('_captcha', 'false');

@@ -84,7 +84,7 @@ const webPush = {
   async keys() { const wp = (await import('web-push')).default; return wp.generateVAPIDKeys(); },
   async send(sub, payload, vapid) {
     const wp = (await import('web-push')).default;
-    return wp.sendNotification(sub, JSON.stringify(payload), { vapidDetails: { subject: 'mailto:thealchemicalseed@gmail.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey }, TTL: 3600, urgency: payload.urgent ? 'high' : 'normal' });
+    return wp.sendNotification(sub, JSON.stringify(payload), { vapidDetails: { subject: 'https://aeonchiron.github.io/sportheque-checklist/', publicKey: vapid.publicKey, privateKey: vapid.privateKey }, TTL: 3600, urgency: payload.urgent ? 'high' : 'normal' });
   },
 };
 const PUSH_TEXT = {
